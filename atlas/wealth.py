@@ -4,11 +4,11 @@ from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from .ledger import preview
+from .panels import TAB_ORDER
 from .scans import LocalData, _latest_tabs
 from .socket_prices import HEART, market_data
 
 
-TAB_ORDER = ("currency", "tablets", "ritual", "runes", "essence", "delirium", "standard", "quad")
 CHAOS_QUOTES = {"uncut-skill-gem-20": 66}
 
 
@@ -82,6 +82,8 @@ def _rates(data):
         provider = " · ".join(str(market[k]) for k in ("provider", "title", "as_of") if k in market) or "Saved prices"
         if market.get("forgemarks_as_of"):
             provider += " · Forgemarks " + market["forgemarks_as_of"]
+        if market.get("abyss"):
+            provider += " · Abyss · poe.ninja " + market["abyss"]["as_of"]
         sockets = market.get("sockets")
         if sockets:
             provider += " · Socketables ≥3c/stack · poe.ninja " + sockets["as_of"]

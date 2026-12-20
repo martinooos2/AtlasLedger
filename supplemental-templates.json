@@ -866,5 +866,29 @@
     "sha256": "7a232a82bd21268c87b44d95f30309afed76cad374ae47071123385ca91ff6d5",
     "category": "Unique Jewels",
     "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL1VuaXF1ZXMvQXBvc3RhdGVzSGVhcnQiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/cc73484d32/ApostatesHeart.png"
+  },
+  "kulemaks-invitation": {
+    "name": "Kulemak's Invitation",
+    "file": "c7e6e86681_KulemaksInvitation.png",
+    "sha256": "58b91fa46c5392c4a353ef97f826b1511249b1206728dbf3b54ce99e4c21e1d8",
+    "category": "Abyss"
+  },
+  "gnawed-rib": {
+    "name": "Gnawed Rib",
+    "file": "b0581454e6_GnawedRibs.png",
+    "sha256": "f40ed825a1f87124a88e3b13efef8522311fba365ab1dfc9a62529f85bfb0b62",
+    "category": "Abyss"
+  },
+  "gnawed-collarbone": {
+    "name": "Gnawed Collarbone",
+    "file": "ff42f1ab47_GnawedClavicle.png",
+    "sha256": "a0641a220e8d3e81efba8fc59abf32b3403e26e2450ef22bf9991ecf8de527c9",
+    "category": "Abyss"
+  },
+  "preserved-vertebrae": {
+    "name": "Preserved Vertebrae",
+    "file": "6605f295c5_PreservedSpine.png",
+    "sha256": "b41f979f7ab930da2df1a4d181963e90ac1899fd4f14fb013902550ee1176ac1",
+    "category": "Abyss"
   }
 }

@@ -16,7 +16,7 @@ BUILD = ROOT / "build" / "portable"
 NAME = "Atlas Ledger"
 EXAMPLES = ("calibration", "loot_test", "grotto_test", "fortress_test",
             "mire_test", "crop_test", "market", "tabs")
-GUIDE = """Atlas Ledger 0.13   |   Windows
+GUIDE = """Atlas Ledger 0.14   |   Windows
 
 Open and exit
 
@@ -34,7 +34,8 @@ Updating an existing installation
 
 Use Exit in each running copy. Extract the release into a new folder.
 Copy your old local folder into it, keeping the new market.json and
-socket_prices.json when prompted. Custom prices are saved in prices.json.
+socket_prices.json and abyss_prices.json when prompted. Your own prices
+are saved in prices.json.
 Keep the original folder as a backup. Run only one copy at a time.
 
 Set up your stash
@@ -47,7 +48,7 @@ Set up your stash
    also receives F8. Check the Syncing counter for missed tabs.
 3. Done syncing means every chosen layout was read. The setup checklist
    pauses inventory tracking and restores Auto-scan when finished.
-4. Stash > Scan log lists each capture. Currency, Delirium, Ritual, Runes
+4. Stash > Scan log lists each capture. Currency, Abyss, Delirium, Ritual, Runes
    and Essences support selected item values. Standard, Quad and Tablets
    show layout estimates only.
 
@@ -62,6 +63,12 @@ unit rates. Check item rows to change the selected total.
 The … menu at the end of the toolbar includes Import scans, Watch folder,
 Export selected CSV and Use saved prices. Sell prepares a local list
 you can copy or download. Nothing is posted to the game.
+
+Open the Abyss tab in game and press F8 for a stash-only scan. If you have
+a saved Sync checklist, select Abyss there to include it. Choose Abyss
+in Stash > Tabs for its subtotal. Use Stash > … > Refresh Abyss prices for
+bones, omens and Kulemak's Invitation. The last quotes work offline. Click
+an unpriced item’s price cell to set a manual price in Divine Orbs.
 
 Use Stash > … > Refresh socket & jewel prices to update poe.ninja prices for
 runes, soul cores and idols in Conquerors of Wraeclast. Enable Use saved

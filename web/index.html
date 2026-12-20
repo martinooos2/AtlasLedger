@@ -113,6 +113,7 @@
             <button id="watch">Watch folder</button>
             <button id="download" type="button">Export selected CSV</button>
             <button id="viewTrend">Show wealth graph</button>
+            <button type="button" id="refreshAbyss" title="Check poe.ninja prices for Abyss bones, omens and Kulemak’s Invitation. Quotes are cached for ten minutes.">Refresh Abyss prices</button>
             <button type="button" id="refreshSockets" title="Update socketables and the Heart of the Well estimate from poe.ninja">Refresh socket &amp; jewel prices</button>
             <div class="market" hidden></div>
             <span id="forceHint"><kbd>F8</kbd> Sync stash tab</span>
@@ -133,7 +134,7 @@
     <div class="line"><button id="recent" disabled>Use last two scans</button><button id="reset">New session</button><button class="primary" id="save" disabled>Save session</button></div>
   </div>
   <div class="panel setup">
-    <label>Panel<select id="source"><option value="inventory">Inventory</option><option value="currency">Currency</option><option value="delirium">Delirium</option><option value="ritual">Ritual</option><option value="runes">Runes</option><option value="essence">Essence</option></select></label>
+    <label>Panel<select id="source"><option value="inventory">Inventory</option><option value="currency">Currency</option><option value="abyss">Abyss</option><option value="delirium">Delirium</option><option value="ritual">Ritual</option><option value="runes">Runes</option><option value="essence">Essence</option></select></label>
     <label>Strategy<input id="strategy" value="Delirium" list="strategies" maxlength="100"></label>
     <datalist id="strategies"><option>Delirium</option><option>Grand Mirror</option><option>Simulacrum</option><option>Breach</option><option>Ritual</option><option>Abyss</option><option>Citadel rushing</option></datalist>
     <label>Maps / runs<input id="maps" type="number" value="1" min="1"></label>
@@ -191,7 +192,7 @@
   <div id="histstats" class="panel"></div>
   <div class="scroll"><table id="entries"><thead><tr><th>Strategy</th><th>Saved</th><th>Runs</th><th>Minutes</th><th>Costs</th><th>Net div</th><th>Div / h</th><th></th></tr></thead><tbody></tbody></table></div>
 </main>
-<footer><span>Atlas Ledger &nbsp; / &nbsp; 0.13</span><span id="foot">Local text storage · local/scans.json</span></footer>
+<footer><span>Atlas Ledger &nbsp; / &nbsp; 0.14</span><span id="foot">Local text storage · local/scans.json</span></footer>
 <dialog id="dialog"><div class="spread"><h2 id="dtitle"></h2><button class="circle" id="close" aria-label="Close dialog">×</button></div><div id="body"></div></dialog>
 <datalist id="catalog"></datalist>
 </body></html>

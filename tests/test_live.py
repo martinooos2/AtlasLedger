@@ -410,6 +410,17 @@ class LiveTests(TestCase):
         self.assertEqual(self.live.status()["sync"]["phase"], "done")
         self.assertTrue(self.live.status()["auto"])
 
+    def test_abyss_is_selectable_and_sync_does_not_read_inventory(self):
+        self.assertIn("abyss", self.live.status()["sync"]["targets"])
+        self.live.sync({"action": "start", "targets": ["abyss"]})
+        self.scanner.scan_stash.side_effect = lambda _: dict(
+            id="ab", tab=dict(kind="abyss", name="Abyss", items=[]))
+        self.tap()
+        self.finish()
+        self.assertEqual(self.live.status()["sync"]["phase"], "done")
+        self.scanner.scan.assert_not_called()
+        self.assertEqual(self.data.read("stash/abyss", {})["scan_id"], "ab")
+
     def test_sync_rejects_bad_selections(self):
         for targets in ([], ["unknown"], ["currency", "currency"], "currency", ["tablets"], [None]):
             with self.assertRaises(ValueError):

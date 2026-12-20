@@ -12,13 +12,14 @@ from PIL import Image
 
 from .reader import Reader, _bgr, open_frame
 from .tabs import scan_tab
+from .abyss import read_abyss
+from .panels import TAB_ORDER
 from .currency import read_currency
 from .delirium import read_delirium
 from .special import read_special
 
 
-_STASH_KINDS = frozenset({"currency", "delirium", "ritual", "runes", "essence",
-                          "standard", "quad", "tablets"})
+_STASH_KINDS = frozenset(TAB_ORDER)
 
 
 def _latest_tabs(scans):
@@ -59,6 +60,8 @@ class Scanner:
         kind = tab["kind"]
         if kind == "currency":
             tab.update(read_currency(self.reader, raw))
+        elif kind == "abyss":
+            tab.update(read_abyss(self.reader, raw))
         elif kind == "delirium":
             tab.update(read_delirium(self.reader, raw))
         elif kind in {"ritual", "runes", "essence"}:

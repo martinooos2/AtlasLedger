@@ -18,12 +18,13 @@ from atlas.ledger import Ledger, preview
 from atlas.reader import MAX_IMAGE_BYTES
 from atlas.scans import LocalData, Scanner
 from atlas.snapshots import Snapshots
-from atlas.socket_prices import market_data, refresh as refresh_sockets
+from atlas.socket_prices import ABYSS_ITEMS, market_data, refresh as refresh_sockets, refresh_abyss
 from atlas.tracking import Tracking
 from atlas.learning import ItemLearning
 from atlas.maplog import MapLog
 from atlas.idle import IdleLog
 from atlas.live import LiveCapture
+from atlas.panels import ITEM_PANELS, SYNC_TABS
 from atlas.wealth import CHAOS_QUOTES, WealthSessions, tab_names
 
 ROOT = Path(__file__).resolve().parent
@@ -35,7 +36,7 @@ MEDIA["/wealth.js"] = "wealth.js"
 for asset in ("dashboard.js", "dashboard.css", "chart.js", "chart.css", "exports.js", "exports.css",
               "activity.js", "activity.css", "tracking.js", "tracking.css"):
     MEDIA["/" + asset] = asset
-SOURCES = {"inventory", "currency", "ritual", "runes", "essence", "delirium"}
+SOURCES = frozenset(ITEM_PANELS)
 
 
 class LocalApp(ThreadingHTTPServer):
@@ -61,7 +62,10 @@ class LocalApp(ThreadingHTTPServer):
                                  area_log if auto_default else None, IdleLog(self.data) if auto_default else None)
         self.snapshots = Snapshots(self.data, self.tracking)
         self.icons = {item.id: item.icon_path for item in scanner.reader._catalog.items()}
-        self.categories = {item.id: item.category for item in scanner.reader._catalog.items()}
+        # The exchange lists Abyss omens under Ritual and the invitation under
+        # Fragments. Keep the dashboard breakdown aligned with the stash tab.
+        self.categories = {item.id: "Abyss" if item.id in ABYSS_ITEMS else item.category
+                           for item in scanner.reader._catalog.items()}
         super().__init__(("127.0.0.1", port), Handler)
         self.host = "127.0.0.1:" + str(self.server_port)
         self.url = "http://" + self.host
@@ -76,7 +80,8 @@ class LocalApp(ThreadingHTTPServer):
         super().server_close()
 
     def boot(self):
-        return dict(capture=self.capture.status(), tabs=tab_names(self.data), desktop=bool(self.exit_desktop),
+        return dict(capture=self.capture.status(), tabs=tab_names(self.data), sync_tabs=SYNC_TABS,
+                    desktop=bool(self.exit_desktop),
                     categories=self.categories, tab_colors=self.data.read("tab_colors", {}),
                     catalog=self.catalog, prices=self.data.read("prices", {}), chaos_quotes=CHAOS_QUOTES,
                     market=market_data(self.data), preferences=self.data.read("preferences", {}),
@@ -184,10 +189,11 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(raw)
             if path == "/api/sync":
                 return self.send(self.server.capture.sync(payload))
-            if path == "/api/socket-prices":
+            if path in ("/api/socket-prices", "/api/abyss-prices"):
                 if payload != {"action": "refresh"}:
-                    raise ValueError("Invalid socket price request.")
-                return self.send(refresh_sockets(self.server.data, self.server.icons))
+                    raise ValueError("Invalid price request.")
+                refresh = refresh_abyss if path == "/api/abyss-prices" else refresh_sockets
+                return self.send(refresh(self.server.data, self.server.icons))
             if path == "/api/exit" and self.server.exit_desktop and payload == {"exit": True}:
                 self.send({"ok": True})
                 self.server.exit_desktop()

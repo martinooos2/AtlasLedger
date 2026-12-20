@@ -31,9 +31,9 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
     sort:'m8 9 4-4 4 4m-8 6 4 4 4-4',up:'m7 14 5-5 5 5',down:'m7 10 5 5 5-5'
   };
   const icon=k=>'<svg class="uiIcon '+k+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
-  const colors={currency:'#966b19',ritual:'#8d246e',runes:'#516c96',essence:'#692362',
+  const colors={currency:'#966b19',abyss:'#495d1b',ritual:'#8d246e',runes:'#516c96',essence:'#692362',
     delirium:'#58595e',inventory:'#3e6253',standard:'#474a36',quad:'#626b23',tablets:'#575556'};
-  const glyphs={currency:'divine',ritual:'omen-of-amelioration',runes:'greater-desert-rune',
+  const glyphs={currency:'divine',abyss:'preserved-cranium',ritual:'omen-of-amelioration',runes:'greater-desert-rune',
     delirium:'ancient-liquid-envy',essence:'perfect-essence-of-the-body',inventory:'wisdom',tablets:'breach-splinter'};
   const category=i=>db.categories?.[i.id]||'Other';
   const tabColor=k=>/^#[0-9a-f]{6}$/i.test(db.tab_colors?.[k])?db.tab_colors[k]:colors[k];
@@ -708,8 +708,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
     $('#sell').onclick=()=>openSale(choices(),$('#dataset').value!=='live');
     $('#download').onclick=()=>downloadItemsCsv(choices(),isSnapshot()?'Atlas Ledger snapshot.csv':'Atlas Ledger holdings.csv');
     $('#refresh').onclick=async()=>{
-      const btn=$('#refresh');
-      btn.disabled=$('#refreshSockets').disabled=true;
+      setRefreshing(true);
       try{
         await priceQueue;
         const fresh=await api('boot'), all=$('#all').checked||!wholeSet().length;
@@ -721,7 +720,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
         renderStash();
         notify('Done · Refreshed local readings.');
       }catch(err){notify(err.message,true);}
-      finally{btn.disabled=$('#refreshSockets').disabled=false;}
+      finally{setRefreshing(false);}
     };
     setInterval(age,30000);
   }

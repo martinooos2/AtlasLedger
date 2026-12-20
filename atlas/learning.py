@@ -7,8 +7,9 @@ from vendor.truediv.roman import read_level
 import cv2
 import numpy as np
 
+from .panels import ITEM_PANELS
 
-_KINDS = ("inventory", "currency", "delirium", "essence", "runes", "ritual")
+
 _SIGNATURE = re.compile(r"[a-f0-9]{82}")
 
 
@@ -130,7 +131,7 @@ class ItemLearning:
 
     def _example(self, payload):
         kind, row, col = (payload.get(key) for key in ("kind", "row", "col"))
-        if (kind not in _KINDS or type(row) is not int or type(col) is not int
+        if (kind not in ITEM_PANELS or type(row) is not int or type(col) is not int
                 or row < 0 or col < 0):
             raise ValueError("Choose a scanned item slot.")
         for key in ("scan_id", "item_id", "name"):

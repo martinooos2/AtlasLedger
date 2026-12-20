@@ -13,11 +13,13 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from .panels import ITEM_PANELS
+
 
 # Also covers multiple Ledger instances used by concurrent HTTP requests.
 _FILE_LOCK = threading.Lock()
 _MAX_INTEGER = 2**53 - 1  # Largest exact integer in the browser's JSON reader.
-_SOURCES = ("inventory", "currency", "normal", "quad", "ritual", "runes", "essence", "delirium", "wealth")
+_SOURCES = (*ITEM_PANELS, "normal", "quad", "wealth")
 
 
 def _text(value, label: str, *, optional=False) -> str:

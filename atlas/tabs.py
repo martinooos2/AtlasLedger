@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image
 
 from .reader import open_frame
+from .abyss import _ROWS as _ABYSS_ROWS
 from .delirium import _ROWS as _DELIRIUM_ROWS
 
 
@@ -27,6 +28,7 @@ def _centers(*blocks):
 # Coordinates are centers of visible sockets. The empty crafting box and
 # large equipment slots aren't stack sockets and don't contribute to counts.
 _SPECIAL = {
+    "abyss": np.array([(x, y) for y, row in _ABYSS_ROWS for x, _ in row]),
     "delirium": np.array([(x, y) for y, row in _DELIRIUM_ROWS for x, _ in row]),
     "currency": _centers(
         ((84, 165, 246), range(286, 647, 90)),

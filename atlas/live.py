@@ -7,6 +7,7 @@ from time import monotonic
 from PIL import Image
 
 from .maplog import MapLog
+from .panels import SYNC_TABS
 from .stash_probe import header_box, is_open
 from .stash_watch import StashWatch, grid_box, thumbnail, unloaded
 from .win_capture import CaptureError, GameWindow
@@ -16,7 +17,6 @@ _SWITCH_DELAY = 0.30
 _PROBE_INTERVAL = 0.25  # At most four automatic stash checks per second.
 _OPEN = "Stash open"
 _DUMP = "After dump"
-SYNC_TABS = ("currency", "ritual", "runes", "essence", "delirium")
 
 
 class LiveCapture:

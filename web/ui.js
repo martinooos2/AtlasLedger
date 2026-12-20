@@ -6,7 +6,7 @@ const num = (x, decimals=4) => x == null ? '—' : x.toLocaleString('en-US',{max
 const date = s => new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const amount = x => num(x) + ' <small>div</small>';
 const signed = n => (n>0?'+':'')+num(n);
-const labels = {inventory:'Inventory',currency:'Currency',delirium:'Delirium',ritual:'Ritual',runes:'Runes',essence:'Essence',tablets:'Tablets',quad:'Quad',standard:'Standard'};
+const labels = {inventory:'Inventory',currency:'Currency',abyss:'Abyss',delirium:'Delirium',ritual:'Ritual',runes:'Runes',essence:'Essence',tablets:'Tablets',quad:'Quad',standard:'Standard'};
 const token = $('meta[name=atlas]').content;
 let db, prices, catalog, selected = new Set(), toastTimeout;
 let pair = [null,null], excluded=new Set(), saving=false, saved=false, busy=0, previewSeq=0, timer, startTime, importBusy=false;
@@ -40,20 +40,24 @@ function rate(r) {
 function marketLabel() {
   if (!db.market) return 'Manual';
   const stamp = time => time?.replace('T',' ').replace(/(:00)?Z$/,' UTC');
-  const {provider,title,as_of,forgemarks_as_of:forge,sockets}=db.market;
+  const {provider,title,as_of,forgemarks_as_of:forge,sockets,abyss}=db.market;
+  const boneLabel=abyss&&'Abyss · poe.ninja · '+stamp(abyss.as_of);
   const jewel=sockets?.heart&&'Heart of the Well est. '+num(sockets.heart.chaos,2)+'c · '+stamp(sockets.heart.as_of);
   if(sockets && provider===sockets.provider && as_of===sockets.as_of && !forge)
-    return [provider,title||sockets.league,stamp(as_of),'Sockets ≥3c per stack',jewel].filter(Boolean).join(' · ');
+    return [provider,title||sockets.league,stamp(as_of),'Sockets ≥3c per stack',jewel,boneLabel].filter(Boolean).join(' · ');
   const socketLabel=sockets && ['Sockets',sockets.provider,stamp(sockets.as_of),'3c minimum per stack'].filter(Boolean).join(' · ');
-  return [provider,title||sockets?.league,stamp(as_of),forge&&'Forgemarks '+stamp(forge),socketLabel,jewel].filter(Boolean).join(' · ');
+  return [provider,title||sockets?.league,stamp(as_of),forge&&'Forgemarks '+stamp(forge),socketLabel,jewel,boneLabel].filter(Boolean).join(' · ');
 }
-async function refreshSocketPrices() {
-  const button=$('#refreshSockets');
-  button.disabled=$('#refresh').disabled=true;
+function setRefreshing(disabled) {
+  for(const button of $$('#refresh,#refreshSockets,#refreshAbyss'))button.disabled=disabled;
+}
+async function refreshPrices(abyss) {
+  const button=$(abyss?'#refreshAbyss':'#refreshSockets'), label=button.textContent;
+  setRefreshing(true);
   button.textContent='Refreshing prices…';
-  notify('Refreshing socket and jewel prices from poe.ninja…');
+  notify('Checking '+(abyss?'Abyss':'socket and jewel')+' prices from poe.ninja…');
   try {
-    const updated=await api('socket-prices',{action:'refresh'});
+    const updated=await api(abyss?'abyss-prices':'socket-prices',{action:'refresh'});
     // Keep an explicit opt-out, including when there was no previous price list.
     if(!db.market) market=db.preferences?.market??true;
     db.market=updated;
@@ -61,15 +65,20 @@ async function refreshSocketPrices() {
     renderStash();
     if(current()==='farm') recalc();
     if(current()==='history') {refreshWealth(); refreshActivity();}
+    const hint=market?'':' Turn on Use saved prices to apply them.';
+    if(abyss) {
+      notify(num(updated.abyss.count)+' Abyss prices · '+date(updated.abyss.as_of)+hint);
+      return;
+    }
     const count=Object.keys(updated.sockets.chaos).length;
     const jewel=updated.sockets.heart_unavailable?' Heart of the Well estimate unavailable. Any previous quote was kept.':
       updated.sockets.heart?' Heart of the Well est. '+num(updated.sockets.heart.chaos,2)+'c.':'';
-    notify('Updated '+num(count)+' socket prices.'+jewel+(market?'':' Turn on Use saved prices to apply them.'));
+    notify('Updated '+num(count)+' socket prices.'+jewel+hint);
   } catch(error) {
     notify('Could not refresh prices. '+error.message,true);
   } finally {
-    button.disabled=$('#refresh').disabled=false;
-    button.textContent='Refresh socket & jewel prices';
+    setRefreshing(false);
+    button.textContent=label;
   }
 }
 function marketControls(){
@@ -225,7 +234,7 @@ function gameCapture() {
   let seen=db.scans.some(scan=>scan.id===db.capture.last_id)?db.capture.last_id:null;
   $('#liveScan').hidden=false;
   const syncButton=$('#sync'), progress=$('#syncProgress');
-  const possible=['currency','ritual','runes','essence','delirium'];
+  const possible=db.sync_tabs;
   async function sync(payload) {
     if(posting) return;
     posting=true;
@@ -772,7 +781,8 @@ async function watchExit() {
 }
 function wire() {
   wireActivity();
-  $('#refreshSockets').onclick=refreshSocketPrices;
+  $('#refreshSockets').onclick=()=>refreshPrices(false);
+  $('#refreshAbyss').onclick=()=>refreshPrices(true);
   $('#tracking').onclick=openTracking;
   $('#reviewMatches').onclick=()=>openReview();
   $('#exitApp').hidden=!db.desktop;
@@ -845,6 +855,7 @@ function wire() {
     '<p>Closing the dashboard leaves the scanner running. Use Exit in the app or right-click the Atlas Ledger tray icon and choose Exit Atlas Ledger. Only text readings are saved.</p>':'')+
     '<h3>Optional · Watch folder</h3><p>In Edge or Chrome select a dedicated game screenshot folder. Existing images are skipped. New or modified PNGs and JPEGs are processed locally while this page is open. Browser background throttling can delay imports. Use Stop watching to disconnect.</p>'+
     '<h3>2 · Review the subtotal</h3><p>Click a tab to show just that tab. Use checkboxes to combine tabs. Click a price to set a div override. The graph values captured quantities at the selected rates. Earlier totals can be lower if some tabs had not yet been scanned. One Divine Orb always counts as 1 div. If 50 Chaos buy 1 div, for example, enter 0.02 for each Chaos. The saved market snapshot has a fixed date and does not update automatically. Refresh both sides of any transfer or deselect one to avoid counting moved items twice.</p>'+
+    '<p>Choose <b>Stash → … → Refresh Abyss prices</b> to check prices for bones, omens and Kulemak’s Invitation. Open your Abyss tab and press F8 to update the quantities. Click an unpriced item’s price cell to set a manual value.</p>'+
     '<p>Choose <b>Stash → … → Refresh socket &amp; jewel prices</b> to update quotes. '+esc(heartHint)+' Enable <b>Use saved prices</b> to apply them. Each socketable stack needs to be worth at least 3 Chaos before grouping. Smaller stacks stay visible in Tabs for price overrides and are excluded from totals, sales and exports. A manual item price includes every stack of that item.</p>'+
     '<h3>3 · Review your loot and wealth</h3><p>Open your stash within ten minutes of returning to the hideout. Sessions groups repeated visits to each map and ranks your biggest drops. Click a drop to see the snapshot. Map loot groups readings by map, including Expedition logbooks. All inventory scans includes repeats, deposits and unlinked visits. The app remembers your view.</p>'+
     '<p>The desktop app uses local game area times and the Windows idle timer. Tracking settings controls the idle threshold and supplies excluded from map loot. With no game log, timings are estimates. Waystones and tablets never incur automatic costs. Auto-scan controls panel capture. Exit stops tracking.</p>'+
