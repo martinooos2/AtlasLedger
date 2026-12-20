@@ -13,6 +13,7 @@ from PIL import Image
 from .reader import Reader, _bgr, open_frame
 from .tabs import scan_tab
 from .abyss import read_abyss
+from .fragments import read_fragments
 from .panels import TAB_ORDER
 from .currency import read_currency
 from .delirium import read_delirium
@@ -62,6 +63,10 @@ class Scanner:
             tab.update(read_currency(self.reader, raw))
         elif kind == "abyss":
             tab.update(read_abyss(self.reader, raw))
+        elif kind == "fragments":
+            tab.update(read_fragments(self.reader, raw))
+            count = len(tab["items"])
+            tab["detail"] = f"{count} occupied fragment slot{'s' if count != 1 else ''} detected."
         elif kind == "delirium":
             tab.update(read_delirium(self.reader, raw))
         elif kind in {"ritual", "runes", "essence"}:

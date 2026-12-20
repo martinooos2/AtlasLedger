@@ -16,7 +16,7 @@ BUILD = ROOT / "build" / "portable"
 NAME = "Atlas Ledger"
 EXAMPLES = ("calibration", "loot_test", "grotto_test", "fortress_test",
             "mire_test", "crop_test", "market", "tabs")
-GUIDE = """Atlas Ledger 0.14   |   Windows
+GUIDE = """Atlas Ledger 0.15   |   Windows
 
 Open and exit
 
@@ -33,8 +33,8 @@ the compass and choose Exit Atlas Ledger.
 Updating an existing installation
 
 Use Exit in each running copy. Extract the release into a new folder.
-Copy your old local folder into it, keeping the new market.json and
-socket_prices.json and abyss_prices.json when prompted. Your own prices
+Copy your old local folder into it, keeping the new market.json,
+socket_prices.json, abyss_prices.json and fragment_prices.json. Your own prices
 are saved in prices.json.
 Keep the original folder as a backup. Run only one copy at a time.
 
@@ -48,9 +48,9 @@ Set up your stash
    also receives F8. Check the Syncing counter for missed tabs.
 3. Done syncing means every chosen layout was read. The setup checklist
    pauses inventory tracking and restores Auto-scan when finished.
-4. Stash > Scan log lists each capture. Currency, Abyss, Delirium, Ritual, Runes
-   and Essences support selected item values. Standard, Quad and Tablets
-   show layout estimates only.
+4. Stash > Scan log lists each capture. Currency, Fragments, Abyss, Delirium,
+   Ritual, Runes and Essences support selected item values. Standard, Quad
+   and Tablets show layout estimates only.
 
 Stash > Tabs
 
@@ -63,6 +63,12 @@ unit rates. Check item rows to change the selected total.
 The … menu at the end of the toolbar includes Import scans, Watch folder,
 Export selected CSV and Use saved prices. Sell prepares a local list
 you can copy or download. Nothing is posted to the game.
+
+Choose Fragments in Sync, then open the Fragments page inside your fragment
+tab. F8 scans just the visible stash. Stash > Tabs > Fragments shows its
+subtotal. Use Stash > … > Refresh fragment prices to update poe.ninja
+quotes for splinters and boss fragments. The Tablets and Trials pages are
+separate. Refresh both tabs after transferring a stack between them.
 
 Open the Abyss tab in game and press F8 for a stash-only scan. If you have
 a saved Sync checklist, select Abyss there to include it. Choose Abyss
@@ -216,8 +222,10 @@ def main():
     if dest.exists():
         parser.error(f"{dest} already exists. Use --out with a new parent to protect any saved sessions.")
     assets = ("web", "data", "supplemental-templates.json", "forgemark-templates.json")
-    if not (ROOT / "data/cache/catalog.json").is_file():
-        parser.error("Install recognition data with setup_data.py --forgemarks --idols --jewels first.")
+    if not all((ROOT / path).is_file() for path in ("data/cache/catalog.json",
+                                                   "data/supplement/ravens-reflection.webp",
+                                                   "data/supplement/breachstone.png")):
+        parser.error("Install recognition data with setup_data.py --forgemarks --idols --jewels --fragments first.")
     BUILD.mkdir(parents=True, exist_ok=True)
     icon = BUILD / "atlas.ico"
     build_icon(icon)

@@ -31,6 +31,7 @@ _CLIENTS = {
     for platform in ("", "steam", "_steam", "epic", "_epic", "egs", "_egs")
 }
 _F8, _LEFT, _RIGHT, _LBUTTON = 0x77, 0x25, 0x27, 0x01
+FRAGMENT_BUTTON = "fragments"
 _SRCCOPY = 0x00CC0020
 _CAPTUREBLT = 0x40000000
 _QUERY_LIMITED_INFORMATION = 0x1000
@@ -204,8 +205,16 @@ def _tab_click(api, token):
     if not api.GetCursorPos(ct.byref(cursor)) or api.WindowFromPoint(cursor) != token.hwnd:
         return False
     scale = token.height / 1440
-    return (0 <= cursor.x - token.left <= round(880 * scale)
-            and round(120 * scale) <= cursor.y - token.top <= round(212 * scale))
+    x, y = cursor.x - token.left, cursor.y - token.top
+    if 0 <= x <= round(880 * scale) and round(120 * scale) <= y <= round(212 * scale):
+        return True
+    # The Fragments button starts at y=193 or 240 depending on the tab rows.
+    # The upper part overlaps the ordinary strip. Other tabs can have items
+    # below the strip, so the caller must confirm the new layout after settling.
+    if (round(111 * scale) <= x <= round(325 * scale)
+            and round(212 * scale) < y <= round(287 * scale)):
+        return FRAGMENT_BUTTON
+    return False
 
 
 class GameWindow:
@@ -247,11 +256,11 @@ class GameWindow:
                 token = _active(self._api)
                 for key in down:
                     if key not in self._pressed:
-                        valid = token and (key != _LBUTTON or _tab_click(self._api, token))
-                        self._pressed[key] = token if valid else None
-                    elif self._pressed[key] != token:
+                        gesture = token and (key != _LBUTTON or _tab_click(self._api, token))
+                        self._pressed[key] = (token, gesture) if gesture else None
+                    elif self._pressed[key] and self._pressed[key][0] != token:
                         self._pressed[key] = None
-                return token is not None and any(self._pressed[k] == token for k in down)
+                return next((self._pressed[k][1] for k in down if self._pressed[k]), False)
         except (CaptureError, OSError):
             for key in down:
                 self._pressed[key] = None
@@ -261,7 +270,7 @@ class GameWindow:
         return self._down((_F8,))
 
     def nav_down(self):
-        """Only physical left/right arrows and clicks starting on the tab strip."""
+        """Return a latched arrow/tab gesture or the inner Fragments candidate."""
         return self._down((_LEFT, _RIGHT, _LBUTTON))
 
     def grab(self, token, box=None):

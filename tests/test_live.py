@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from PIL import Image
 
@@ -11,7 +11,7 @@ from atlas.live import LiveCapture
 from atlas.maplog import MapLog
 from atlas.scans import LocalData
 from atlas.stash_probe import header_box
-from atlas.win_capture import CaptureError
+from atlas.win_capture import CaptureError, FRAGMENT_BUTTON
 from tests.test_stash_probe import strip
 
 
@@ -82,8 +82,8 @@ class LiveTests(TestCase):
             self.t += 0.25
             self.live._poll(self.t)
 
-    def tap(self):
-        self.window.nav = True
+    def tap(self, gesture=True):
+        self.window.nav = gesture
         self.poll()
         self.window.nav = False
         self.poll(2)
@@ -420,6 +420,32 @@ class LiveTests(TestCase):
         self.assertEqual(self.live.status()["sync"]["phase"], "done")
         self.scanner.scan.assert_not_called()
         self.assertEqual(self.data.read("stash/abyss", {})["scan_id"], "ab")
+
+    def test_fragment_button_requires_the_settled_layout_and_uses_one_capture(self):
+        self.assertIn("fragments", self.live.status()["sync"]["targets"])
+        self.live.sync({"action": "start", "targets": ["fragments"]})
+        with patch("atlas.live.scan_tab", side_effect=[{"kind": "currency"}, {"kind": "fragments"}]):
+            self.tap(FRAGMENT_BUTTON)
+            self.assertTrue(self.live._jobs.empty(), "Withdrawing currency must not trigger item OCR")
+            self.assertFalse(self.data.read("scans", []))
+            self.tap(FRAGMENT_BUTTON)
+            self.scanner.scan_stash.side_effect = lambda _: dict(
+                id="fr", tab=dict(kind="fragments", name="Fragments", items=[]))
+            self.finish()
+        self.assertEqual(self.window.boxes, [(0, 0, 668, 825)] * 2)
+        self.scanner.scan.assert_not_called()
+        self.scanner.scan_stash.assert_called_once()
+        self.assertEqual(self.data.read("stash/fragments", {})["method"], "Auto")
+        self.assertEqual(self.live.status()["sync"]["phase"], "done")
+
+    def test_fragment_button_cancelled_on_departure_before_settling(self):
+        self.live.set_auto(True)
+        self.window.nav = FRAGMENT_BUTTON
+        self.poll()
+        self.log.hideout.return_value = False
+        self.poll(3)
+        self.assertFalse(self.window.boxes)
+        self.assertTrue(self.live._jobs.empty())
 
     def test_sync_rejects_bad_selections(self):
         for targets in ([], ["unknown"], ["currency", "currency"], "currency", ["tablets"], [None]):

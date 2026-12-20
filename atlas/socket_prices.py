@@ -1,4 +1,4 @@
-"""On-demand poe.ninja prices for socketables, Heart of the Well and Abyss."""
+"""On-demand poe.ninja prices for socketables, Heart of the Well and stash tabs."""
 from collections import defaultdict
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_CEILING
@@ -11,6 +11,7 @@ from urllib.request import Request, urlopen
 from http.client import HTTPException
 
 from .abyss import _ROWS as _ABYSS_ROWS
+from .fragments import ROWS as _FRAGMENT_ROWS
 
 
 LEAGUE = "Conquerors of Wraeclast"
@@ -19,6 +20,12 @@ ABYSS_GROUPS = ("Abyss", "Ritual", "Fragments")
 ABYSS_ITEMS = {key: ("Ritual" if key.startswith("omen-") else
                      "Fragments" if key == "kulemaks-invitation" else "Abyss")
                for _, slots in _ABYSS_ROWS for _, key in slots}
+FRAGMENT_GROUPS = ("Fragments", "Breach")
+FRAGMENT_ITEMS = {key: "Breach" if key in {"breach-splinter", "breachstone"} else "Fragments"
+                  for _, slots in _FRAGMENT_ROWS for _, key in slots}
+# Some items in the Fragments feed retain their original mechanic's category.
+_CATEGORIES = {"call-of-the-shadows": "Ritual", "simulacrum": "Delirium",
+               "simulacrum-splinter": "Delirium"}
 ENDPOINT = "https://poe.ninja/poe2/api/economy/exchange/current/overview"
 JEWELS = "https://poe.ninja/poe2/api/economy/stash/current/item/overview"
 HEART = "heart-of-the-well-unidentified"
@@ -34,7 +41,7 @@ def _positive(value):
 def _get(group):
     endpoint = JEWELS if group == "UniqueJewels" else ENDPOINT
     url = f"{endpoint}?league={quote(LEAGUE)}&type={group}"
-    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.14"})
+    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.15"})
     with urlopen(req, timeout=12) as res:
         body = res.read(_LIMIT + 1)
     if len(body) > _LIMIT:
@@ -103,29 +110,38 @@ def parse_quotes(sheets, catalog):
                           for k, v in quotes.items()})
 
 
-def parse_abyss(sheets, catalog):
-    """Keep the exchange's Divine prices for the 21 eligible stash slots only."""
+def _stash_quotes(sheets, catalog, groups, eligible):
+    """Keep only traded, known items in their expected exchange feeds."""
     rates = {}
-    for group in ABYSS_GROUPS:
+    for group in groups:
         sheet = sheets[group]
         core = sheet["core"]
         if core["primary"] != "divine" or not _positive(core["rates"]["chaos"]):
             raise ValueError("Invalid exchange unit.")
-        expected = {i["id"] for i in sheet["items"] if i.get("category") == group
-                    and ABYSS_ITEMS.get(i["id"]) == group and i["id"] in catalog}
+        expected = {i["id"] for i in sheet["items"]
+                    if eligible.get(i["id"]) == group and i["id"] in catalog
+                    and i.get("category") == _CATEGORIES.get(i["id"], group)}
         before = len(rates)
         for line in sheet["lines"]:
             key = line["id"]
             if key not in expected or not _positive(line.get("volumePrimaryValue")):
                 continue
             if key in rates or not _positive(line.get("primaryValue")):
-                raise ValueError("Ambiguous Abyss price.")
+                raise ValueError(f"Ambiguous {group} price.")
             rates[key] = line["primaryValue"]
         if len(rates) == before:
             raise ValueError(f"No usable prices for {group}.")
     return dict(provider="poe.ninja", league=LEAGUE, rates=rates,
-                chaos_per_divine=sheets["Abyss"]["core"]["rates"]["chaos"],
+                chaos_per_divine=sheets[groups[0]]["core"]["rates"]["chaos"],
                 as_of=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+
+def parse_abyss(sheets, catalog):
+    return _stash_quotes(sheets, catalog, ABYSS_GROUPS, ABYSS_ITEMS)
+
+
+def parse_fragments(sheets, catalog):
+    return _stash_quotes(sheets, catalog, FRAGMENT_GROUPS, FRAGMENT_ITEMS)
 
 
 def market_data(data):
@@ -133,16 +149,23 @@ def market_data(data):
     market = data.read("market", None)
     if market and market.get("title") != LEAGUE:
         return market
-    for key, file in (("sockets", "socket_prices"), ("abyss", "abyss_prices")):
+    newest = {}
+    for key, file, eligible in (("sockets", "socket_prices", None), ("abyss", "abyss_prices", ABYSS_ITEMS),
+                                ("fragments", "fragment_prices", FRAGMENT_ITEMS)):
         cache = data.read(file, None)
         if not cache or cache.get("league") != LEAGUE:
             continue
         if not market:
             market = dict(provider="poe.ninja", title=LEAGUE, as_of=cache["as_of"], rates={})
         market["rates"].setdefault("chaos", 1 / cache["chaos_per_divine"])
-        if key == "abyss":
-            rates = {k: v for k, v in cache["rates"].items() if k in ABYSS_ITEMS and _positive(v)}
-            market["rates"].update(rates)
+        if eligible is not None:
+            rates = {k: v for k, v in cache["rates"].items() if k in eligible and _positive(v)}
+            # Kulemak's Invitation is in both layouts. The freshest verified
+            # quote applies to every actual stack, regardless of tab order.
+            for item, rate in rates.items():
+                if cache["as_of"] >= newest.get(item, ""):
+                    market["rates"][item] = rate
+                    newest[item] = cache["as_of"]
             market[key] = dict(as_of=cache["as_of"], count=len(rates))
         else:
             market[key] = cache
@@ -150,24 +173,32 @@ def market_data(data):
 
 
 def refresh_abyss(data, catalog):
-    """Update the Abyss cache atomically, independently of socket and jewel prices."""
+    return _refresh_stash(data, catalog, "abyss_prices", ABYSS_GROUPS, parse_abyss)
+
+
+def refresh_fragments(data, catalog):
+    return _refresh_stash(data, catalog, "fragment_prices", FRAGMENT_GROUPS, parse_fragments)
+
+
+def _refresh_stash(data, catalog, file, groups, parse):
+    """Only replace the tab's cache once every required feed has been verified."""
     if not _refreshing.acquire(blocking=False):
         raise ValueError("Prices are already refreshing.")
     try:
         base = data.read("market", None)
         if base and base.get("title") != LEAGUE:
             raise ValueError("This price feed is for " + LEAGUE + " only.")
-        previous = data.read("abyss_prices", {})
+        previous = data.read(file, {})
         if previous.get("league") == LEAGUE and previous.get("rates"):
             last = datetime.fromisoformat(previous["as_of"])
             if 0 <= (datetime.now(timezone.utc) - last).total_seconds() < 600:
                 return market_data(data)
         try:
-            new = parse_abyss({group: _get(group) for group in ABYSS_GROUPS}, catalog)
+            new = parse({group: _get(group) for group in groups}, catalog)
         except (URLError, OSError, HTTPException, ValueError, KeyError, TypeError,
                 AttributeError, ArithmeticError, RecursionError) as exc:
-            raise ValueError("Could not verify the Abyss price feeds. Saved prices are unchanged.") from exc
-        data.put("abyss_prices", new)
+            raise ValueError(f"Could not verify the {groups[0]} price feeds. Saved prices are unchanged.") from exc
+        data.put(file, new)
         return market_data(data)
     finally:
         _refreshing.release()

@@ -10,7 +10,8 @@ from .maplog import MapLog
 from .panels import SYNC_TABS
 from .stash_probe import header_box, is_open
 from .stash_watch import StashWatch, grid_box, thumbnail, unloaded
-from .win_capture import CaptureError, GameWindow
+from .tabs import scan_tab
+from .win_capture import CaptureError, FRAGMENT_BUTTON, GameWindow
 
 
 _SWITCH_DELAY = 0.30
@@ -246,10 +247,10 @@ class LiveCapture:
         elif switched:
             # Rapid tab changes replace the pending gesture. Wait for the
             # final transition without taking intermediate screenshots.
-            self._pending = (token, generation, now + _SWITCH_DELAY)
+            self._pending = (token, generation, now + _SWITCH_DELAY, nav)
             return
         elif self._pending:
-            original, version, due = self._pending
+            original, version, due, nav = self._pending
             if token != original or generation != version or not eligible:
                 self._pending = None
                 return
@@ -278,6 +279,11 @@ class LiveCapture:
                         return
             frame = Image.new("RGB", (token.width, h))
             frame.paste(left, (0, 0))
+        # A click in this area can also be a withdrawal on another tab. Check
+        # geometry on the same captured panel before starting any item OCR.
+        if method == "Auto" and nav == FRAGMENT_BUTTON and scan_tab(frame)["kind"] != "fragments":
+            frame.close()
+            return
         self._queue(frame, method, generation)
 
     def _panels(self, token):

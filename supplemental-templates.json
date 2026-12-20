@@ -890,5 +890,86 @@
     "file": "6605f295c5_PreservedSpine.png",
     "sha256": "b41f979f7ab930da2df1a4d181963e90ac1899fd4f14fb013902550ee1176ac1",
     "category": "Abyss"
+  },
+  "shattered-triskelion": {
+    "name": "Shattered Triskelion",
+    "file": "damagedkalguurantriskellion.webp",
+    "sha256": "5a64980aac7b5b58c4edf61d866529f264ba502f189306cf2056a71037c5725c",
+    "category": "Fragments",
+    "url": "https://assets.poe.ninja/poe2/items/stackablecurrency/damagedkalguurantriskellion.webp"
+  },
+  "breachstone": {
+    "name": "Breachstone",
+    "file": "d60587d724_Breachstone.png",
+    "sha256": "c48fb92002e96154a1e2d458b2d0e85890b465043d3ca2bdd0a6d422c0bd981e",
+    "category": "Fragments"
+  },
+  "origin-spark": {
+    "name": "Origin Spark",
+    "file": "550527bcd4_PrecursorSeed.png",
+    "sha256": "f23f759243e0a8356c96ba44ce457ab58caa90e3f9f0fc7330b1e4ed6d83c88f",
+    "category": "Fragments"
+  },
+  "breachlord-sac": {
+    "name": "Breachlord Sac",
+    "file": "07670f51fe_BreachlordSac.png",
+    "sha256": "9d93e732ef0619a4369128375ce09e5a23c10172746616fd8b2ae5b5ac047120",
+    "category": "Fragments"
+  },
+  "origin-cradle": {
+    "name": "Origin Cradle",
+    "file": "c386e361d1_PrecursorEgg.png",
+    "sha256": "92de25e471d0613920735e5824d2e10e7c0a9bc6fc2cb08a26fa089eea7963af",
+    "category": "Fragments"
+  },
+  "the-triskelion-reforged": {
+    "name": "The Triskelion Reforged",
+    "file": "kalguurantriskellion.webp",
+    "sha256": "2c28ddecec28e61e072dffafeefed58b0bab5af0a24fa4b9cf2e78c5fcbc33ec",
+    "category": "Fragments",
+    "url": "https://assets.poe.ninja/poe2/items/mapfragment/kalguurantriskellion.webp"
+  },
+  "an-audience-with-the-king": {
+    "name": "An Audience with the King",
+    "file": "0b02c113cc_VoodooKingEffigy.png",
+    "sha256": "8b75dcdf8d721d09346e37e3c29d7b815ff7a094b3f82f91f28bc21c42786dd4",
+    "category": "Fragments"
+  },
+  "head-of-the-king": {
+    "name": "Head of the King",
+    "file": "254e341ba3_KingoftheMistHead.png",
+    "sha256": "b1ef9e66e610bbfd58aa320236403246f50e8d9b528eca5f5f014d8821ee3a04",
+    "category": "Fragments"
+  },
+  "simulacrum": {
+    "name": "Simulacrum",
+    "file": "9298d81279_DeliriumFragment.png",
+    "sha256": "82e1f5ae4cdec219ede1fbd8c1369f89f564abe4c10b3ddef75bc1ddbe957b5f",
+    "category": "Fragments"
+  },
+  "ravens-reflection": {
+    "name": "Raven's Reflection",
+    "file": "tangamazukey.webp",
+    "sha256": "0e8237a1f92b41e235ee0a5fe9d33be1a2998c320501b8bf0b417945bff94c74",
+    "category": "Fragments",
+    "url": "https://assets.poe.ninja/poe2/items/mapfragment/tangamazukey.webp"
+  },
+  "deadly-fate": {
+    "name": "Deadly Fate",
+    "file": "cccae44832_TrialmasterKey2.png",
+    "sha256": "505e2c9b337f79de05ab98b31e6d800c3a18c9de6ccb14933a61b704c4fcbafc",
+    "category": "Fragments"
+  },
+  "cowardly-fate": {
+    "name": "Cowardly Fate",
+    "file": "661ab60074_TrialmasterKey1.png",
+    "sha256": "c611872a75625d2602171f2f8594e060b033bca95429f7e8b058a26a34b2dcbb",
+    "category": "Fragments"
+  },
+  "victorious-fate": {
+    "name": "Victorious Fate",
+    "file": "0270951a73_TrialmasterKey3.png",
+    "sha256": "a6f4f66be05723571129813ea704c6bb648bfcc6fd8a5395392bda16cf454d6b",
+    "category": "Fragments"
   }
 }

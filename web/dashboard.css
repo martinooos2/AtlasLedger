@@ -166,7 +166,7 @@ tbody tr:hover{background:#303030}
 #rowMenu button,#morePanel button{display:flex;gap:12px;width:100%;align-items:center;justify-content:flex-start;background:none;padding:10px 12px;border:none;color:#ddd;white-space:nowrap;font-weight:400}
 #rowMenu button:hover:enabled,#morePanel button:hover:enabled{background:#3b3b3b}
 #rowMenu [data-action=delete]{color:var(--red)}
-#morePanel{right:0;width:min(345px,90vw);padding:8px 10px 12px}
+#morePanel{right:0;width:min(345px,90vw);padding:8px 10px 12px;max-height:60vh;overflow-y:auto}
 #morePanel .market{border-block:1px solid var(--edge);padding:12px 0}
 #forceHint{padding:0;font-size:13px;border:0;margin:8px 0}
 #captureHint{line-height:1.45}

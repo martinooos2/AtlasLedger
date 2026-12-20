@@ -31,11 +31,11 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
     sort:'m8 9 4-4 4 4m-8 6 4 4 4-4',up:'m7 14 5-5 5 5',down:'m7 10 5 5 5-5'
   };
   const icon=k=>'<svg class="uiIcon '+k+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
-  const colors={currency:'#966b19',abyss:'#495d1b',ritual:'#8d246e',runes:'#516c96',essence:'#692362',
+  const colors={currency:'#966b19',fragments:'#77716a',abyss:'#495d1b',ritual:'#8d246e',runes:'#516c96',essence:'#692362',
     delirium:'#58595e',inventory:'#3e6253',standard:'#474a36',quad:'#626b23',tablets:'#575556'};
-  const glyphs={currency:'divine',abyss:'preserved-cranium',ritual:'omen-of-amelioration',runes:'greater-desert-rune',
+  const glyphs={currency:'divine',fragments:'ancient-crisis-fragment',abyss:'preserved-cranium',ritual:'omen-of-amelioration',runes:'greater-desert-rune',
     delirium:'ancient-liquid-envy',essence:'perfect-essence-of-the-body',inventory:'wisdom',tablets:'breach-splinter'};
-  const category=i=>db.categories?.[i.id]||'Other';
+  const category=i=>i.kind==='fragments'?'Fragments':db.categories?.[i.id]||'Other';
   const tabColor=k=>/^#[0-9a-f]{6}$/i.test(db.tab_colors?.[k])?db.tab_colors[k]:colors[k];
   const image=id=>catalog.has(id)?'<img alt="" src="/icon/'+encodeURIComponent(id)+'">':'<span class="blank">?</span>';
   const tabIcon=k=>image(glyphs[k]);

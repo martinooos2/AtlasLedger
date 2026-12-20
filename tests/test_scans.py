@@ -111,11 +111,13 @@ class StashOnlyTests(unittest.TestCase):
     def test_specialist_uses_stash_reader_even_when_inventory_is_visible(self):
         for kind, reader in (("currency", "read_currency"), ("delirium", "read_delirium"),
                              ("ritual", "read_special"), ("runes", "read_special"),
-                             ("essence", "read_special"), ("abyss", "read_abyss")):
+                             ("essence", "read_special"), ("abyss", "read_abyss"),
+                             ("fragments", "read_fragments")):
             with self.subTest(kind=kind), patch("atlas.scans.scan_tab", return_value={"kind": kind}), \
                     patch("atlas.scans." + reader, return_value={"items": []}) as read:
                 scan = self.scanner.scan_stash(b"frame")
-                self.assertEqual(scan["tab"], {"kind": kind, "items": []})
+                self.assertEqual(scan["tab"]["kind"], kind)
+                self.assertEqual(scan["tab"]["items"], [])
                 read.assert_called_once()
                 read.side_effect = ValueError("Incomplete tab")
                 with self.assertRaisesRegex(ValueError, "Incomplete tab"):

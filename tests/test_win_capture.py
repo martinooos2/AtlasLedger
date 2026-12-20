@@ -165,15 +165,19 @@ class GameWindowTests(unittest.TestCase):
 
         self.api.GetCursorPos.side_effect = position
         self.api.GetAsyncKeyState.side_effect = lambda vk: -32768 if vk == 1 and held else 0
-        for x, y, valid in ((-1, 100, False), (100, 89, False), (100, 160, False),
-                            (661, 140, False), (200, 125, True), (660, 159, True)):
+        positions = ((-1, 100, False), (100, 89, False), (50, 160, False),
+                     (661, 140, False), (200, 125, True), (660, 159, True),
+                     # Inner Fragments button in a one- or two-row stash.
+                     (100, 160, wc.FRAGMENT_BUTTON), (163, 197, wc.FRAGMENT_BUTTON),
+                     (260, 197, False), (163, 216, False))
+        for x, y, valid in positions:
             held = False
             self.assertFalse(self.game.nav_down())
             held = True
             self.assertEqual(self.game.nav_down(), valid)
             x, y = 110, 125
             self.assertEqual(self.game.nav_down(), valid, "Dragging into a tab cannot trigger a scan")
-        self.assertEqual(self.api.GetCursorPos.call_count, 6)
+        self.assertEqual(self.api.GetCursorPos.call_count, len(positions))
         self.api.GetDC.assert_not_called()
 
     def test_press_in_an_overlay_does_not_count_as_a_tab_click(self):

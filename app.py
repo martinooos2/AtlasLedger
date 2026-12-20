@@ -18,7 +18,7 @@ from atlas.ledger import Ledger, preview
 from atlas.reader import MAX_IMAGE_BYTES
 from atlas.scans import LocalData, Scanner
 from atlas.snapshots import Snapshots
-from atlas.socket_prices import ABYSS_ITEMS, market_data, refresh as refresh_sockets, refresh_abyss
+from atlas.socket_prices import ABYSS_ITEMS, market_data, refresh as refresh_sockets, refresh_abyss, refresh_fragments
 from atlas.tracking import Tracking
 from atlas.learning import ItemLearning
 from atlas.maplog import MapLog
@@ -37,6 +37,8 @@ for asset in ("dashboard.js", "dashboard.css", "chart.js", "chart.css", "exports
               "activity.js", "activity.css", "tracking.js", "tracking.css"):
     MEDIA["/" + asset] = asset
 SOURCES = frozenset(ITEM_PANELS)
+PRICE_REFRESH = {"/api/socket-prices": refresh_sockets, "/api/abyss-prices": refresh_abyss,
+                 "/api/fragment-prices": refresh_fragments}
 
 
 class LocalApp(ThreadingHTTPServer):
@@ -189,11 +191,10 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(raw)
             if path == "/api/sync":
                 return self.send(self.server.capture.sync(payload))
-            if path in ("/api/socket-prices", "/api/abyss-prices"):
+            if path in PRICE_REFRESH:
                 if payload != {"action": "refresh"}:
                     raise ValueError("Invalid price request.")
-                refresh = refresh_abyss if path == "/api/abyss-prices" else refresh_sockets
-                return self.send(refresh(self.server.data, self.server.icons))
+                return self.send(PRICE_REFRESH[path](self.server.data, self.server.icons))
             if path == "/api/exit" and self.server.exit_desktop and payload == {"exit": True}:
                 self.send({"ok": True})
                 self.server.exit_desktop()

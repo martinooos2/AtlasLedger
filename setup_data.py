@@ -16,11 +16,14 @@ SUPPLEMENT = ROOT / "supplemental-templates.json"
 FORGEMARKS = ROOT / "forgemark-templates.json"
 
 
-def install_icons(manifest, local_icons=None, *, idols=False):
+def install_icons(manifest, local_icons=None, *, idols=False, fragments=False):
     """Verify cached icons first. Supplying a local folder prevents all downloads."""
-    host = "assets.poe.ninja" if idols else "web.poecdn.com"
+    ninja = idols or fragments
+    host = "assets.poe.ninja" if ninja else "web.poecdn.com"
     prefix = "/poe2/items/soulcore/" if idols else "/gen/image/"
-    suffix = ".webp" if idols else ".png"
+    if fragments:
+        prefix = ("/poe2/items/mapfragment/", "/poe2/items/stackablecurrency/")
+    suffix = ".webp" if ninja else ".png"
     limit = 512 * 1024
     directory = ROOT / "data" / "supplement"
     for key, info in manifest.items():
@@ -44,7 +47,12 @@ def install_icons(manifest, local_icons=None, *, idols=False):
             with (Path(local_icons) / name).open("rb") as source:
                 data = source.read(limit + 1)
         else:
-            with urllib.request.urlopen(url, timeout=30) as source:
+            request = urllib.request.Request(url)
+            if ninja:
+                request.add_header("User-Agent", "AtlasLedger/0.15")
+                request.add_header("Accept", "image/webp")
+                request.add_header("Referer", "https://poe.ninja/")
+            with urllib.request.urlopen(request, timeout=30) as source:
                 data = source.read(limit + 1)
         if len(data) > limit or hashlib.sha256(data).hexdigest() != digest:
             raise ValueError(f"Icon checksum failed for {key}")
@@ -105,6 +113,8 @@ if __name__ == '__main__':
                         help='Use the original CDN filenames from a local folder instead of downloading icons.')
     parser.add_argument('--idols', action='store_true', help='Fetch additional pinned idol icons from poe.ninja.')
     parser.add_argument('--idol-dir', type=Path, metavar='FOLDER', help='Use cached poe.ninja idol icons.')
+    parser.add_argument('--fragments', action='store_true', help='Fetch missing pinned fragment icons from poe.ninja.')
+    parser.add_argument('--fragment-dir', type=Path, metavar='FOLDER', help='Use cached poe.ninja fragment icons.')
     parser.add_argument('--jewels', action='store_true', help='Fetch pinned unique jewel icons from the game CDN.')
     parser.add_argument('--jewel-dir', type=Path, metavar='FOLDER', help='Use cached unique jewel icons.')
     args = parser.parse_args()
@@ -123,8 +133,11 @@ if __name__ == '__main__':
         install_forgemarks(args.forgemark_dir)
     extra = json.loads(SUPPLEMENT.read_text(encoding="utf-8"))
     if args.idols or args.idol_dir is not None:
-        install_icons({k: v for k, v in extra.items() if "url" in v and v["file"].endswith(".webp")},
+        install_icons({k: v for k, v in extra.items() if "url" in v and k.endswith("-idol")},
                       args.idol_dir, idols=True)
+    if args.fragments or args.fragment_dir is not None:
+        install_icons({k: v for k, v in extra.items() if "url" in v and v["category"] == "Fragments"},
+                      args.fragment_dir, fragments=True)
     if args.jewels or args.jewel_dir is not None:
         install_icons({k: v for k, v in extra.items() if "url" in v and v["category"] == "Unique Jewels"},
                       args.jewel_dir)
