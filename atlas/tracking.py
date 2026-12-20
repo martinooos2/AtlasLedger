@@ -3,7 +3,7 @@ from bisect import bisect_right
 from datetime import datetime, timezone
 from threading import Event, Thread
 
-from .wealth import _confirmed, _quantities
+from .wealth import _confirmed, _inventory_additions, _quantities
 
 
 def stamp(iso):
@@ -62,7 +62,7 @@ def _combine(target, row, prior):
     row.update(items=[], map_loot=False, changed=False, duplicate_of=target["id"])
 
 
-def group(rows, scans, settings, maps, available):
+def group(rows, scans, settings, maps, available, minimums=None):
     """Preserve raw IDs and post-dump baselines. Only the leading row earns loot."""
     excluded = set(settings["exclude"])
     match = _linker(maps)
@@ -112,8 +112,17 @@ def group(rows, scans, settings, maps, available):
             before_totals = anchor["before"]
             now = _quantities(slots)
             names = {i["id"]: i["name"] for i in slots if _confirmed(i)}
+            gains = now - before_totals
+            if minimums:
+                # Repeated openings use the initial visit baseline. Two distinct
+                # sub-threshold gains must never combine into one qualifying drop.
+                additions, _ = _inventory_additions(slots, anchor["slots"])
+                eligible = _quantities(i for i in additions if i["quantity"] >= minimums.get(i["id"], 1))
+                for k in gains.keys() & minimums.keys():
+                    n = min(gains[k], eligible[k])
+                    gains[k] = n if n >= minimums[k] else 0
             row["items"] = [dict(id=k, name=names[k], quantity=n)
-                            for k, n in (now - before_totals).items() if k not in excluded]
+                            for k, n in gains.items() if n and k not in excluded]
             row["map_loot"] = bool(row["items"])
             _combine(anchor["row"], row, anchor["prior"])
             continue
@@ -127,7 +136,7 @@ def group(rows, scans, settings, maps, available):
             if run:
                 visits[key, visit] = prior
         anchor = dict(row=target, key=key, last=when, before=_quantities(before), visit=visit,
-                      prior=prior, types=types)
+                      prior=prior, types=types, slots=before)
     for row in rows.values():
         if (not available and row["map_loot"] and row["method"] in ("Stash open", "Auto")
                 and not row.get("map_ids")):
@@ -236,9 +245,9 @@ class Tracking:
         live = {s["id"] for s in fresh}
         return [s for key, s in old.items() if key not in live] + fresh
 
-    def group(self, rows, scans):
+    def group(self, rows, scans, minimums=None):
         self.refresh()
-        return group(rows, scans, self.settings(), list(self.maps.values()), self.available)
+        return group(rows, scans, self.settings(), list(self.maps.values()), self.available, minimums)
 
     def activity(self, shots):
         with self.data.lock:

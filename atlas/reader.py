@@ -220,7 +220,8 @@ class AtlasCatalog(LocalCatalog):
             if not manifest.is_file():
                 continue
             for key, info in json.loads(manifest.read_text(encoding="utf-8")).items():
-                path = data / "supplement" / (key + ".png")
+                suffix = ".webp" if info.get("file", "").endswith(".webp") else ".png"
+                path = data / "supplement" / (key + suffix)
                 if path.is_file() and not super().get(key):
                     self.extra[key] = CatalogItem(key, info["name"], info["category"], path, 0., 0.)
 

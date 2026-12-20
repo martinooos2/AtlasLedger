@@ -15,22 +15,54 @@ const pending = panel => panel.items.filter(r=>!valid(r)).length;
 let market=false;
 const crops=new Map();
 const chaosQuote = id => Object.hasOwn(prices,id) ? null : db.chaos_quotes?.[id] ?? null;
+const chaosRate = () => prices.chaos??(market?db.market.rates.chaos:null);
+const socketRates = () => market&&chaosRate()>0?db.market.sockets:null;
+// Test the physical stack before combining identical IDs in any view.
+function belowSocketMinimum(item) {
+  const minimum=socketRates()?.minimums?.[item.id];
+  return minimum>0 && item.quantity<minimum && !Object.hasOwn(prices,item.id);
+}
 function rate(r) {
   if(r.name==='Divine Orb') return 1;
   if(Object.hasOwn(prices,r.id)) return prices[r.id];
-  const quote=chaosQuote(r.id);
+  const quote=chaosQuote(r.id)??(market?db.market.sockets?.chaos?.[r.id]:null);
   if(quote!=null) {
-    const chaos=prices.chaos??(market?db.market.rates.chaos:null);
+    const chaos=chaosRate();
     return chaos>0?quote*chaos:null;
   }
   return market?db.market.rates[r.id]??null:null;
 }
 function marketLabel() {
   if (!db.market) return 'Manual';
-  const stamp = time => time.replace('T',' ').replace(':00Z',' UTC');
-  const forge = db.market.forgemarks_as_of;
-  return db.market.provider+' · '+db.market.title+' · '+stamp(db.market.as_of)
-    +(forge?' · Forgemarks '+stamp(forge):'');
+  const stamp = time => time?.replace('T',' ').replace(/(:00)?Z$/,' UTC');
+  const {provider,title,as_of,forgemarks_as_of:forge,sockets}=db.market;
+  if(sockets && provider===sockets.provider && as_of===sockets.as_of && !forge)
+    return [provider,title||sockets.league,stamp(as_of),'Sockets ≥3c per stack'].filter(Boolean).join(' · ');
+  const socketLabel=sockets && ['Sockets',sockets.provider,stamp(sockets.as_of),'3c minimum per stack'].filter(Boolean).join(' · ');
+  return [provider,title||sockets?.league,stamp(as_of),forge&&'Forgemarks '+stamp(forge),socketLabel].filter(Boolean).join(' · ');
+}
+async function refreshSocketPrices() {
+  const button=$('#refreshSockets');
+  button.disabled=$('#refresh').disabled=true;
+  button.textContent='Refreshing socket prices…';
+  notify('Refreshing socket prices from poe.ninja…');
+  try {
+    const updated=await api('socket-prices',{action:'refresh'});
+    // Keep an explicit opt-out, including when there was no previous price list.
+    if(!db.market) market=db.preferences?.market??true;
+    db.market=updated;
+    marketControls();
+    renderStash();
+    if(current()==='farm') recalc();
+    if(current()==='history') {refreshWealth(); refreshActivity();}
+    const count=Object.keys(updated.sockets.chaos).length;
+    notify('Updated '+num(count)+' socket prices.'+(market?'':' Turn on Use saved prices to apply them.'));
+  } catch(error) {
+    notify('Could not refresh socket prices. '+error.message,true);
+  } finally {
+    button.disabled=$('#refresh').disabled=false;
+    button.textContent='Refresh socket prices';
+  }
 }
 function marketControls(){
   if(!db.market) return;
@@ -425,11 +457,16 @@ function loadPanel(capture) {
   if (crops.get(p.kind)?.id===capture.id) p.canvas=crops.get(p.kind).canvas;
   return p;
 }
+function farmingItems(panel) {
+  return panel.items.filter(item=>valid(item)&&(panel.draft||!belowSocketMinimum(item)));
+}
 function inventoryValue(p) {
-  const known=p.items.filter(valid);
+  const known=farmingItems(p);
+  const skipped=p.items.filter(valid).length-known.length;
   const priced=known.filter(item=>farmRate(item)!=null);
   const total=priced.reduce((sum,item)=>sum+item.quantity*farmRate(item),0);
-  return '<span class="gold">'+num(total)+' div · '+priced.length+' priced stacks</span>';
+  return '<span class="gold">'+num(total)+' div · '+priced.length+' priced stacks</span>'+
+    (skipped?' · '+skipped+' socket '+(skipped===1?'stack':'stacks')+' below 3c excluded':'');
 }
 function renderPair() {
   const show=$('#source').value==='inventory' && db.loot_test.length===3;
@@ -559,7 +596,18 @@ function editor(i,panel=pair[i]) {
   };
 }
 function payload() {
-  const items=pair.map(p=>p.items.filter(valid).map(({id,name,quantity})=>({id,name,quantity})));
+  const items=pair.map(p=>farmingItems(p).map(({id,name,quantity})=>({id,name,quantity})));
+  const minimums=socketRates()?.minimums;
+  if(minimums&&!pair.some(p=>p.draft)) {
+    // As in wealth comparisons, don't earn loot just by combining small stacks.
+    const change=new Map();
+    pair.forEach((p,index)=>{
+      for(const i of p.items) if(valid(i)&&minimums[i.id]>1&&!Object.hasOwn(prices,i.id))
+        change.set(i.id,(change.get(i.id)||0)+(index?i.quantity:-i.quantity));
+    });
+    const unchanged=i=>change.get(i.id)===0;
+    items[0]=items[0].filter(i=>!unchanged(i)).concat(items[1].filter(unchanged));
+  }
   const rates=Object.create(null);
   for(const item of items.flat()) if(farmRate(item)!=null) rates[item.id]=farmRate(item);
   return {source:$('#source').value,strategy:$('#strategy').value.trim(),minutes:$('#minutes').valueAsNumber,
@@ -575,7 +623,7 @@ function showSummary(record,full=true) {
 }
 function positions(item) {
   if ($('#source').value!=='inventory') return '';
-  const stacks=pair.map(p=>p.items.filter(i=>valid(i)&&i.id===item.id));
+  const stacks=pair.map(p=>farmingItems(p).filter(i=>i.id===item.id));
   if(stacks.flat().some(i=>i.row==null))return '';
   const loc=stacks.map(list=>list.map(i=>'R'+(i.row+1)+' C'+(i.col+1)).join(', '));
   if (!loc[0] || !loc[1] || loc[0]===loc[1])return '';
@@ -712,6 +760,7 @@ async function watchExit() {
 }
 function wire() {
   wireActivity();
+  $('#refreshSockets').onclick=refreshSocketPrices;
   $('#tracking').onclick=openTracking;
   $('#reviewMatches').onclick=()=>openReview();
   $('#exitApp').hidden=!db.desktop;
@@ -784,6 +833,7 @@ function wire() {
     '<p>Closing the dashboard leaves the scanner running. Use Exit in the app or right-click the Atlas Ledger tray icon and choose Exit Atlas Ledger. Only text readings are saved.</p>':'')+
     '<h3>Optional · Watch folder</h3><p>In Edge or Chrome select a dedicated game screenshot folder. Existing images are skipped. New or modified PNGs and JPEGs are processed locally while this page is open. Browser background throttling can delay imports. Use Stop watching to disconnect.</p>'+
     '<h3>2 · Review the subtotal</h3><p>Click a tab to show just that tab. Use checkboxes to combine tabs. Click a price to set a div override. The graph values captured quantities at the selected rates. Earlier totals can be lower if some tabs had not yet been scanned. One Divine Orb always counts as 1 div. If 50 Chaos buy 1 div, for example, enter 0.02 for each Chaos. The saved market snapshot has a fixed date and does not update automatically. Refresh both sides of any transfer or deselect one to avoid counting moved items twice.</p>'+
+    '<p>Choose <b>Stash → … → Refresh socket prices</b> to update socketable quotes from poe.ninja. Enable <b>Use saved prices</b> to apply them. Each physical stack needs to be worth at least 3 Chaos before grouping. Smaller stacks stay visible in Tabs for price overrides and are excluded from totals, sales and exports. A manual item price includes every stack of that item.</p>'+
     '<h3>3 · Review your loot and wealth</h3><p>Open your stash within three minutes of returning to the hideout. Sessions groups repeated visits to each map and ranks your biggest drops. Click a drop to see the snapshot. All inventory scans includes repeats, deposits and unlinked visits.</p>'+
     '<p>The desktop app uses local game area times and the Windows idle timer. Tracking settings controls the idle threshold and supplies excluded from map loot. With no game log, timings are estimates. Waystones and tablets never incur automatic costs. Auto-scan controls panel capture. Exit stops tracking.</p>'+
     '<p>Review matches shows icon similarity and flags uncertain slots. Save corrects one reading. Teach also remembers a new icon signature locally. Counts are read again each time. Use Learned items to forget an example.</p>'+

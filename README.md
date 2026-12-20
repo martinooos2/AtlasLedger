@@ -4,7 +4,7 @@ Atlas Ledger is a local Path of Exile 2 stash and farming tracker for Windows. I
 
 [Build from source](#development) · [Package the Windows app](#portable-windows-build) · [Source layout](#source-layout) · [License](#license)
 
-The `v0.11` tag contains the source shipped with the portable Windows release. The `main` branch adds wealth growth, hourly breakdowns and an active session range. The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
+Version 0.12 adds socketable prices, wealth growth, hourly breakdowns and an active session range. The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
 
 ## Start here
 
@@ -100,6 +100,12 @@ The app totals each item across the tracked inventory and stash before comparing
 
 ## Prices and single-panel farming
 
+Choose **Stash → … → Refresh socket prices** to fetch [poe.ninja exchange prices](https://poe.ninja/poe2/economy/conquerors-of-wraeclast/runes) for runes, soul cores and idols in Conquerors of Wraeclast. The app requests the three categories by league without sending scans or account details. It keeps the previous cache if a feed fails. Turn on **Use saved prices** to apply the quotes. A first refresh works even without a separate market file.
+
+Automatic pricing includes a socketable stack worth **at least 3 Chaos** at the full quote before display rounding. Six runes at 0.5c each qualify. Two separate stacks of three do not. Smaller stacks stay visible with a **Below 3c** label. Map loot uses just the newly added quantity in each slot. A manual item price overrides this cutoff. The quote uses poe.ninja's Chaos conversion and the ledger uses your active Chaos rate to express the result in Divines.
+
+The scanner can match these icons in inventory. Stash recognition covers the main Runes layout. Other subpages have no dedicated layout reader. Reopen the Runes page and press **F8** to identify previously unknown icons. The app keeps saved scan contents intact.
+
 When local rates are available, **Stash → … → Use saved prices** toggles the dated estimate. There is no background price refresh. Enter overrides in Divine Orbs per item. For example, 50 units per div means 0.02 div each. Clear an override to restore its saved rate. Unit prices also apply to test scans. Unpriced or unconfirmed items stay out of the subtotal.
 
 In **Farming**, choose one panel and take the first reading before the run. Start the timer or enter the duration in minutes. Take the second reading before moving your loot elsewhere. You can use two files directly or choose earlier readings from the dropdowns. **Use last two scans** selects the last two imported readings for this panel in import order. It does not infer a map boundary. Check the times shown in the dropdowns.
@@ -142,6 +148,7 @@ The inventory reader uses an extra colour check on Delirium liquids. It keeps an
 | `local/farming.jsonl` | One UTF-8 JSON object per saved single-panel farming run. Created on first save |
 | `local/prices.json`, `local/preferences.json` | Unit price overrides and saved-price preference |
 | `local/market.json` | Optional private rate snapshot with provider, timestamp, source links and rates by catalogue ID |
+| `local/socket_prices.json` | Optional dated poe.ninja quotes and minimum qualifying stack sizes |
 | `local/calibration.json` | Optional test results. Kept apart from personal scans |
 | `local/loot_test.json` | Optional three mixed inventory readings used only in the Farming previews |
 | `local/grotto_test.json`, `local/fortress_test.json`, `local/mire_test.json`, `local/crop_test.json` | Optional examples for Stash and Farming |
@@ -171,17 +178,17 @@ Use 64-bit Python 3.12 on Windows. Open PowerShell in the repository root. The d
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe setup_data.py --forgemarks
+.\.venv\Scripts\python.exe setup_data.py --forgemarks --idols
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests
 .\.venv\Scripts\python.exe -B app.py
 ```
 
-Setup downloads the [pinned TrueDiv archive](https://codeload.github.com/NatanB4/truediv/zip/14c9541ee6a0291dd43a368b8eb852f5bd30670a) and checks recognition data against [templates.sha256.json](templates.sha256.json) and [supplemental-templates.json](supplemental-templates.json). The `--forgemarks` option also fetches Forgemark and Bloodvial icons from the game CDN and verifies them against [forgemark-templates.json](forgemark-templates.json). The resulting 444 files stay in the ignored `data/` directory. The app works offline after setup.
+Setup downloads the [pinned TrueDiv archive](https://codeload.github.com/NatanB4/truediv/zip/14c9541ee6a0291dd43a368b8eb852f5bd30670a) and checks recognition data against [templates.sha256.json](templates.sha256.json) and [supplemental-templates.json](supplemental-templates.json). The `--forgemarks` option also fetches Forgemark and Bloodvial icons from the game CDN and verifies them against [forgemark-templates.json](forgemark-templates.json). The `--idols` option verifies three additional poe.ninja idol icons against the supplemental manifest. The resulting 534 files stay in the ignored `data/` directory. Scanning works offline after setup. Refreshing prices requires internet access.
 
-For offline asset setup, supply the pinned archive and a folder containing the 17 icon files using the original filenames in the Forgemark manifest.
+For offline asset setup, supply the pinned archive, the 17 icons from the Forgemark manifest and the three WebP icons from the supplemental manifest. Use the original filenames in both folders.
 
 ```powershell
-.\.venv\Scripts\python.exe setup_data.py "D:\cache\truediv.zip" --forgemark-dir "D:\cache\icons"
+.\.venv\Scripts\python.exe setup_data.py "D:\cache\truediv.zip" --forgemark-dir "D:\cache\icons" --idol-dir "D:\cache\idols"
 ```
 
 Running `app.py` opens the development dashboard in your browser. Use Ctrl+C in the terminal to stop it. Use the packaged EXE for the tray, automatic session timing and Auto-scan enabled by default. The dashboard can still import screenshots in development mode.

@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from .ledger import preview
 from .scans import LocalData, _latest_tabs
+from .socket_prices import market_data
 
 
 TAB_ORDER = ("currency", "tablets", "ritual", "runes", "essence", "delirium", "standard", "quad")
@@ -61,18 +62,42 @@ def _panels(scans):
     return panels
 
 
+class _PriceBook(dict):
+    """Keep automatic stack thresholds separate from the unit prices."""
+    def __init__(self):
+        super().__init__()
+        self.minimums = {}
+
+
+def _counted(stack, rates):
+    return stack["quantity"] >= getattr(rates, "minimums", {}).get(stack["id"], 1)
+
+
 def _rates(data):
-    rates, provider = {}, "Manual"
-    market = data.read("market", None)
+    rates, provider = _PriceBook(), "Manual"
+    market = market_data(data)
+    sockets = None
     if market and data.read("preferences", {}).get("market", True):
         rates.update(market["rates"])
         provider = " · ".join(str(market[k]) for k in ("provider", "title", "as_of") if k in market) or "Saved prices"
         if market.get("forgemarks_as_of"):
             provider += " · Forgemarks " + market["forgemarks_as_of"]
+        sockets = market.get("sockets")
+        if sockets:
+            provider += " · Socketables ≥3c/stack · poe.ninja " + sockets["as_of"]
     overrides = data.read("prices", {})
     if overrides and rates:
         provider += " + manual overrides"
     rates.update(overrides)
+    if sockets:
+        for key, quote in sockets["chaos"].items():
+            if key in overrides:
+                continue
+            if rates.get("chaos", 0) > 0:
+                rates[key] = quote * rates["chaos"]
+                rates.minimums[key] = sockets["minimums"][key]
+            else:
+                rates.pop(key, None)
     for key, quantity in CHAOS_QUOTES.items():
         if key not in overrides:
             if rates.get("chaos", 0) > 0:
@@ -101,8 +126,17 @@ def _comparison(data, baseline, current):
     now = datetime.now(timezone.utc)
     start = datetime.fromisoformat(baseline["started_at"])
     rates, provider = _rates(data)
-    opening = [i for panel in before.values() for i in panel["items"]]
-    closing = [i for panel in after.values() for i in panel["items"]]
+    start_items = [i for panel in before.values() for i in panel["items"]]
+    end_items = [i for panel in after.values() for i in panel["items"]]
+    opening = [i for i in start_items if _counted(i, rates)]
+    closing = [i for i in end_items if _counted(i, rates)]
+    # Splitting or consolidating the same holdings during a deposit earns nothing.
+    # Use the closing layout for both sides if the total quantity didn't change.
+    start_qty, end_qty = _quantities(start_items), _quantities(end_items)
+    stable = {k for k in rates.minimums if start_qty[k] == end_qty[k] and start_qty[k]}
+    if stable:
+        opening = [i for i in opening if i["id"] not in stable]
+        opening.extend(i for i in closing if i["id"] in stable)
     # Freeze one rate per item for both sides, even if an override changed
     # during the session. Values in an archived session never float.
     prices = _item_prices(opening + closing, rates)
@@ -167,6 +201,9 @@ def _scan_rows(scans, rates, *, archive=False):
         panel = scan["inventory"]
         inventory = _reading(scan, panel)
         stacks, carried = _inventory_additions(panel["items"], previous or [])
+        # Test each new stack separately before grouping identical item IDs.
+        # The next scan still compares against the unfiltered slot contents.
+        stacks = [i for i in stacks if _counted(i, rates)]
         prices = _item_prices(stacks, rates)
         # Reuse the ledger's stack aggregation, price validation and decimal math.
         result = preview(dict(strategy="Scan", source="inventory", before=[], after=stacks,

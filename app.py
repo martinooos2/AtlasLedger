@@ -18,6 +18,7 @@ from atlas.ledger import Ledger, preview
 from atlas.reader import MAX_IMAGE_BYTES
 from atlas.scans import LocalData, Scanner
 from atlas.snapshots import Snapshots
+from atlas.socket_prices import market_data, refresh as refresh_sockets
 from atlas.tracking import Tracking
 from atlas.learning import ItemLearning
 from atlas.maplog import MapLog
@@ -78,7 +79,7 @@ class LocalApp(ThreadingHTTPServer):
         return dict(capture=self.capture.status(), tabs=tab_names(self.data), desktop=bool(self.exit_desktop),
                     categories=self.categories, tab_colors=self.data.read("tab_colors", {}),
                     catalog=self.catalog, prices=self.data.read("prices", {}), chaos_quotes=CHAOS_QUOTES,
-                    market=self.data.read("market", None), preferences=self.data.read("preferences", {}),
+                    market=market_data(self.data), preferences=self.data.read("preferences", {}),
                     scans=self.data.read("scans", []), calibration=self.data.read("calibration", []),
                     loot_test=self.data.read("loot_test", []),
                     map_tests={key: self.data.read(key + "_test", []) for key in ("grotto", "fortress", "mire", "crop")},
@@ -129,7 +130,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/icon/"):
             icon = self.server.icons.get(unquote(path[6:]))
             if icon and icon.is_file() and icon.resolve().is_relative_to(ROOT / "data"):
-                return self.send(icon.read_bytes(), mime="image/png")
+                return self.send(icon.read_bytes(), mime="image/webp" if icon.suffix == ".webp" else "image/png")
         if path == "/api/capture":
             return self.send(self.server.capture.status())
         if path == "/api/closing" and self.server.exit_desktop:
@@ -183,6 +184,10 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(raw)
             if path == "/api/sync":
                 return self.send(self.server.capture.sync(payload))
+            if path == "/api/socket-prices":
+                if payload != {"action": "refresh"}:
+                    raise ValueError("Invalid socket price request.")
+                return self.send(refresh_sockets(self.server.data, self.server.icons))
             if path == "/api/exit" and self.server.exit_desktop and payload == {"exit": True}:
                 self.send({"ok": True})
                 self.server.exit_desktop()

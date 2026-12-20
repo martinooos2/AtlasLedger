@@ -16,7 +16,7 @@ BUILD = ROOT / "build" / "portable"
 NAME = "Atlas Ledger"
 EXAMPLES = ("calibration", "loot_test", "grotto_test", "fortress_test",
             "mire_test", "crop_test", "market", "tabs")
-GUIDE = """Atlas Ledger 0.11   |   Windows
+GUIDE = """Atlas Ledger 0.12   |   Windows
 
 Open and exit
 
@@ -55,6 +55,12 @@ unit rates. Check item rows to change the selected total.
 The … menu at the end of the toolbar includes Import scans, Watch folder,
 Export selected CSV and Use saved prices. Sell prepares a local list
 you can copy or download. Nothing is posted to the game.
+
+Use Stash > … > Refresh socket prices to update poe.ninja prices for
+runes, soul cores and idols in Conquerors of Wraeclast. Enable Use saved
+prices. Each stack needs to be worth at least 3 Chaos before grouping.
+A manual item price overrides this cutoff. Open the main Runes page and
+press F8 to update old readings. Other socketable subpages are unsupported.
 
 Wealth uses current rates for recorded holdings. Choose Growth, Total or
 Hourly. Pick a period ending at the latest reading or an active session.
@@ -190,7 +196,7 @@ def main():
         parser.error(f"{dest} already exists. Use --out with a new parent to protect any saved sessions.")
     assets = ("web", "data", "supplemental-templates.json", "forgemark-templates.json")
     if not (ROOT / "data/cache/catalog.json").is_file():
-        parser.error("Install recognition data with setup_data.py --forgemarks first.")
+        parser.error("Install recognition data with setup_data.py --forgemarks --idols first.")
     BUILD.mkdir(parents=True, exist_ok=True)
     icon = BUILD / "atlas.ico"
     build_icon(icon)

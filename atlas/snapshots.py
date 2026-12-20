@@ -1,7 +1,7 @@
 """Editable inventory snapshots, independent of the raw slot comparisons."""
 from decimal import Decimal
 
-from .wealth import _item_prices, _rates, _scan_rows
+from .wealth import _counted, _item_prices, _rates, _scan_rows
 
 
 _MAX_QUANTITY = 2**53 - 1
@@ -43,6 +43,9 @@ def _valued(row, rates, previous_id):
     unpriced = 0
     prices = _item_prices(row["items"], rates)
     for item in row["items"]:
+        # Repeated visits can reconstruct additions. Retain explicit corrections.
+        if not row["edited"] and not _counted(item, rates):
+            continue
         price = item.get("price", prices.get(item["id"]))
         value = None
         if price is None:
@@ -125,7 +128,7 @@ class Snapshots:
             scans = self.tracking.inventories(scans)
         raw = _inventory(scans, rates, archive=bool(self.tracking))
         if self.tracking:
-            raw = self.tracking.group(raw, scans)
+            raw = self.tracking.group(raw, scans, rates.minimums)
         # A null record hides a deleted or absorbed scan. Once that scan
         # rotates out, its marker can be dropped on the next write.
         saved = {k: v for k, v in self.data.read("snapshots", {}).items()

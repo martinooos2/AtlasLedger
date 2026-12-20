@@ -316,5 +316,548 @@
     "category": "Uncut Skill Gems",
     "file": "97f0ceba15_UncutSkillGem.png",
     "sha256": "536934f3e3e349bf3bd2efd668c34ce28afb0d97264e0d417932099f8f1fffaa"
+  },
+  "ancient-rune-of-animosity": {
+    "name": "Ancient Rune of Animosity",
+    "file": "be076d53b1_EndgameRune11.png",
+    "sha256": "57ffceb473d46cecee8dc4d08c4a750933d610eff0f45ce174efffb4b60ad3c8",
+    "category": "Runes"
+  },
+  "ancient-rune-of-control": {
+    "name": "Ancient Rune of Control",
+    "file": "a665a28547_EndgameRune6.png",
+    "sha256": "e96c3efbb2b715ce1d54169bb2762386c96758610f3b3d6e99881338c66759c2",
+    "category": "Runes"
+  },
+  "ancient-rune-of-decay": {
+    "name": "Ancient Rune of Decay",
+    "file": "286c9a8814_EndgameRune8.png",
+    "sha256": "dd3c97b49eb45a794166b3f16afdb4f46a96aa3ea386abc34d611e0e3d2859a8",
+    "category": "Runes"
+  },
+  "ancient-rune-of-detonation": {
+    "name": "Ancient Rune of Detonation",
+    "file": "c8984790f5_EndgameRune12.png",
+    "sha256": "13d38712f3efe06d5ed496bf27a3e3fed2332ce0f83a871dd449ace11bfea38b",
+    "category": "Runes"
+  },
+  "ancient-rune-of-discovery": {
+    "name": "Ancient Rune of Discovery",
+    "file": "2e401c0dba_EndgameRune7.png",
+    "sha256": "9de0cc7905e1557d0e565daa850d46870afaadcf3fc79ad4f87b6bb8a2e0e7dc",
+    "category": "Runes"
+  },
+  "ancient-rune-of-prowess": {
+    "name": "Ancient Rune of Prowess",
+    "file": "12ef31a014_EndgameRune5.png",
+    "sha256": "e2b47cb4b908357cdc487ee246de172657ee22aec69451ba1c32ba51d24a9b5a",
+    "category": "Runes"
+  },
+  "ancient-rune-of-retaliation": {
+    "name": "Ancient Rune of Retaliation",
+    "file": "691bdfe6e3_EndgameRune13.png",
+    "sha256": "7bd4fde0cd70b1a5abc961e35bd78414939ad5a87f90a71a98db05f45a48891e",
+    "category": "Runes"
+  },
+  "ancient-rune-of-shattering": {
+    "name": "Ancient Rune of Shattering",
+    "file": "0959cd6b7b_EndgameRune4.png",
+    "sha256": "6a701f07c2f1ab1e3eee377024dcacec3b1c3e016732a3be0eb7bb7130bdb247",
+    "category": "Runes"
+  },
+  "ancient-rune-of-witchcraft": {
+    "name": "Ancient Rune of Witchcraft",
+    "file": "24ef732cf3_EndgameRune9.png",
+    "sha256": "bf8fda6975ae78a06cdf4d8e1810dfd37c44c2bd3493fb0925d4b59705a45807",
+    "category": "Runes"
+  },
+  "body-rune": {
+    "name": "Body Rune",
+    "file": "a09dcb651b_LifeRune.png",
+    "sha256": "35763198bd797b0f443fb085f2bb5ad1f52658522fb75881e2ea67342d141fcb",
+    "category": "Runes"
+  },
+  "breath-of-aldur": {
+    "name": "Breath of Aldur",
+    "file": "508c419670_ElementalConversionRuneCold.png",
+    "sha256": "398e384b3599b6244eb06c1806d93e8a622660af7e73687b9821f9b5afe403b8",
+    "category": "Runes"
+  },
+  "carved-cunning": {
+    "name": "Carved Cunning",
+    "file": "b065fee0b1_RitualAmbushPredators.png",
+    "sha256": "e4d9656d5cc6fb494d62cf801c631d4d7bf12b3a060b63ede7cd81e9533b5b3b",
+    "category": "Expedition"
+  },
+  "carved-majesty": {
+    "name": "Carved Majesty",
+    "file": "db3cfd505d_RitualMajesticBeasts.png",
+    "sha256": "2ad3c198f28df937900f9dfad30f75223fbb260dfbce13dfb4138672c3f9cbb3",
+    "category": "Expedition"
+  },
+  "carved-mischief": {
+    "name": "Carved Mischief",
+    "file": "de172a5b3c_RitualMischievousCreatures.png",
+    "sha256": "84e70b2fad242e97a75ab6542a6ceb5f4fe36fb7427a89eab128239819bab4b1",
+    "category": "Expedition"
+  },
+  "carved-tenacity": {
+    "name": "Carved Tenacity",
+    "file": "af56b6ff5d_RitualTenaciousBeasts.png",
+    "sha256": "4da5a02fbe32bd4c75a70bd11b0e15813d21bd28993e4141cbce76ae2bc04717",
+    "category": "Expedition"
+  },
+  "cholotls-soul-core-of-war": {
+    "name": "Cholotl's Soul Core of War",
+    "file": "dfc35bed7f_NewSoulCoreProjectile.png",
+    "sha256": "00799eff343e2e7f0c2215a017159ee8021ad890ff5f8178932cf6fc5c93684d",
+    "category": "Vaal"
+  },
+  "citaqualotls-thesis": {
+    "name": "Citaqualotl's Thesis",
+    "file": "3992461883_SoulCoreSacrifice.png",
+    "sha256": "156307dd9a442afa0ef05ef1e33dabc4ffd0c5936ff50fac79a8ee7a1f576b1a",
+    "category": "Vaal"
+  },
+  "courtesan-mannans-rune-of-cruelty": {
+    "name": "Courtesan Mannan's Rune of Cruelty",
+    "file": "da1b427b23_NewRune11.png",
+    "sha256": "9290bf9d15a100815c9242c9a0fb18795acfa1cf2ed8cf4d092216016be6ea3b",
+    "category": "Runes"
+  },
+  "desert-rune": {
+    "name": "Desert Rune",
+    "file": "eeabf0e7a0_FireRune.png",
+    "sha256": "590a7521819c622feb3f19acc4e936ec1fbfb4a94e2c4fc46fd23a8425010fd8",
+    "category": "Runes"
+  },
+  "emergent-instinct": {
+    "name": "Emergent Instinct",
+    "file": "cc4d7ae04b_ExpeditionWarAncientAugment.png",
+    "sha256": "2fc2c1f2fde47ed198ba70d32e50eb4cd18360d8e618928513ef53b37e2ddd29",
+    "category": "Expedition"
+  },
+  "emergent-possibility": {
+    "name": "Emergent Possibility",
+    "file": "5f08e97fb9_ExpeditionScienceAncientAugment.png",
+    "sha256": "e1646207cd33d2808d46e954db09610bb3a3a7f7b1671d605c57471cc94a3be9",
+    "category": "Expedition"
+  },
+  "emergent-vigour": {
+    "name": "Emergent Vigour",
+    "file": "508419c851_ExpeditionReligionAncientAugment.png",
+    "sha256": "acec4b613e019bf5014175d69d87aa9147f8896997de1ec3410d06113db37ae3",
+    "category": "Expedition"
+  },
+  "farruls-rune-of-grace": {
+    "name": "Farrul's Rune of Grace",
+    "file": "1ca9b19776_NewRune4.png",
+    "sha256": "0d18a919c020f616c07483027f530c247eea019d1d51091491bb9dcb16783e31",
+    "category": "Runes"
+  },
+  "greater-charging-rune": {
+    "name": "Greater Charging Rune",
+    "file": "96b3b4550d_WardRegenerationGreater.png",
+    "sha256": "99179d48f3a8db770bd0293fce7b2fe769949cd42f9632bc390321e3290abae8",
+    "category": "Runes"
+  },
+  "greater-rune-of-alacrity": {
+    "name": "Greater Rune of Alacrity",
+    "file": "633300b884_LightningRuneSpecial3.png",
+    "sha256": "7ea4e5e3ea7b8aa9411a4be43a25c96036789f7f94eaa9145cc44f060206a93f",
+    "category": "Runes"
+  },
+  "greater-stone-rune": {
+    "name": "Greater Stone Rune",
+    "file": "836627f793_StunRuneTier2.png",
+    "sha256": "b709d048667fbcad8087e4b18a527aa446d9edfe8c49c4bfdbafae7158718f46",
+    "category": "Runes"
+  },
+  "greater-ward-rune": {
+    "name": "Greater Ward Rune",
+    "file": "84597a7e30_AddedWardGreater.png",
+    "sha256": "7c12acef7b9c057e075a04128cea198691e18b3dee38dcf6ad8c6d927428739a",
+    "category": "Runes"
+  },
+  "guatelitzis-soul-core-of-endurance": {
+    "name": "Guatelitzi's Soul Core of Endurance",
+    "file": "8da8c1e799_NewSoulCoreEnduranceCharge.png",
+    "sha256": "e9fc038c439e24bfdf92818d5c45a4ac80c870c8c214dd1413cef2ad57863efd",
+    "category": "Vaal"
+  },
+  "guatelitzis-thesis": {
+    "name": "Guatelitzi's Thesis",
+    "file": "eaea6fa77d_SoulCoreBlood.png",
+    "sha256": "bd47beb535bcfb190f79f621c0643920dc7f42a7a8338e3f9f0c0f2dd0124a3b",
+    "category": "Vaal"
+  },
+  "inspiration-rune": {
+    "name": "Inspiration Rune",
+    "file": "5154db8cf8_ManaRecoveryRune.png",
+    "sha256": "6f39f8091123d79d132d970cbc9f5426d86ada305f0ebab1191c3a1f480800fd",
+    "category": "Runes"
+  },
+  "ire-of-aldur": {
+    "name": "Ire of Aldur",
+    "file": "73938a519b_ElementalConversionRuneLightning.png",
+    "sha256": "f58168a4f55e3031950af6e7a6ca86cf5e7907d723fb40968e992b4aca293f0f",
+    "category": "Runes"
+  },
+  "jiquanis-soul-core-of-abundance": {
+    "name": "Jiquani's Soul Core of Abundance",
+    "file": "ee46e1c420_RareSoulCorePlants.png",
+    "sha256": "822a018bb38a6617976ea9a2be82a2774af2942fdc9c013b9bcc0984fe84bff2",
+    "category": "Vaal"
+  },
+  "jiquanis-soul-core-of-automation": {
+    "name": "Jiquani's Soul Core of Automation",
+    "file": "71877a6b6e_RareSoulCoreTotems.png",
+    "sha256": "579241ff1f617a96531e29e3e1aebf8635941fe0057d83b4897c708b78c2d874",
+    "category": "Vaal"
+  },
+  "jiquanis-soul-core-of-munitions": {
+    "name": "Jiquani's Soul Core of Munitions",
+    "file": "b3566867d7_RareSoulCoreGrenades.png",
+    "sha256": "8094f5899a0a587dcf576497205f36522533cd896292772880e66a170e32e9dd",
+    "category": "Vaal"
+  },
+  "jiquanis-soul-core-of-radiance": {
+    "name": "Jiquani's Soul Core of Radiance",
+    "file": "6c7b4a05b7_RareSoulCoreHeralds.png",
+    "sha256": "1813f307b4f67db98b89fc9a75f3e27bb608f11aba450be7d96b2678602e3451",
+    "category": "Vaal"
+  },
+  "jiquanis-soul-core-of-snares": {
+    "name": "Jiquani's Soul Core of Snares",
+    "file": "23c8ce4e3d_RareSoulCoreHazards.png",
+    "sha256": "8ec9da3354c5b6b819fb70847bf8a4dbe74fb7a88bf00b4068b95d2228dac53a",
+    "category": "Vaal"
+  },
+  "jiquanis-soul-core-of-targeting": {
+    "name": "Jiquani's Soul Core of Targeting",
+    "file": "cfe012547b_RareSoulCoreMarks.png",
+    "sha256": "31994b377cc3aa19a469010ef46156c0dfe754986edb598129a20eef43817093",
+    "category": "Vaal"
+  },
+  "jiquanis-soul-core-of-thundering": {
+    "name": "Jiquani's Soul Core of Thundering",
+    "file": "21e5b8a994_RareSoulCoreStorms.png",
+    "sha256": "18088a471ec80fc1b6cb29087be0fc40974d058e5d653ed29559f7434f455aa7",
+    "category": "Vaal"
+  },
+  "jiquanis-thesis": {
+    "name": "Jiquani's Thesis",
+    "file": "a45ab2bca2_SoulCoreSoul.png",
+    "sha256": "d9bc09fae581cfb88d48d500d0f16b9f4255c693ff27b2859c256bee62e65b22",
+    "category": "Vaal"
+  },
+  "katlas-gloom": {
+    "name": "Katla's Gloom",
+    "file": "c59f912034_GameWarpRuneChaos.png",
+    "sha256": "f192caf34efb3a17b9e35e523552e9413c5af548b81a429233feaf96496a260b",
+    "category": "Runes"
+  },
+  "lesser-adept-rune": {
+    "name": "Lesser Adept Rune",
+    "file": "1a9c8cae19_DexRuneTier1.png",
+    "sha256": "5b387558fbe99a2fc1ba3d21ce170b8979b8beef0a79baf8dede47a0d9e24c29",
+    "category": "Runes"
+  },
+  "lesser-body-rune": {
+    "name": "Lesser Body Rune",
+    "file": "edcef0a1c6_LifeRuneTier1.png",
+    "sha256": "e62a465acb9a455c4d386bdec3abacecd477f47a384671f068c7d04168661c7c",
+    "category": "Runes"
+  },
+  "lesser-glacial-rune": {
+    "name": "Lesser Glacial Rune",
+    "file": "69c7e6d2a3_ColdRuneTier1.png",
+    "sha256": "840c0d66776ad5ebc6976eb11e28f7b1317edfe88e450203ddd859f640735cc2",
+    "category": "Runes"
+  },
+  "lesser-inspiration-rune": {
+    "name": "Lesser Inspiration Rune",
+    "file": "965d9a093b_ManaRecoveryRuneTier1.png",
+    "sha256": "5771d50eb2e02f3cc3376e123c309a7c510b105e67b5264fe72a4186f8e13e0a",
+    "category": "Runes"
+  },
+  "lesser-mind-rune": {
+    "name": "Lesser Mind Rune",
+    "file": "7ae4e735dd_ManaRuneTier1.png",
+    "sha256": "07f98f3e95926e8e18759fd86beb200b30fb67c377867d4a4004e47e81ff1b18",
+    "category": "Runes"
+  },
+  "lesser-rebirth-rune": {
+    "name": "Lesser Rebirth Rune",
+    "file": "6ef2915508_LifeRecoveryRuneTier1.png",
+    "sha256": "d923275d9da7590f02573a31d83432cee09273ac34366a4fe999e38337a54140",
+    "category": "Runes"
+  },
+  "lesser-resolve-rune": {
+    "name": "Lesser Resolve Rune",
+    "file": "5d21464699_IntRuneTier1.png",
+    "sha256": "5c63330bdd5a484b590fb8a41b314f22da675a7cfa950537c1caa127f8b0442e",
+    "category": "Runes"
+  },
+  "lesser-robust-rune": {
+    "name": "Lesser Robust Rune",
+    "file": "a90800a313_StrengthRuneTier1.png",
+    "sha256": "8fbc3d5953de6a61bf3906e118a707581d07a7884e9ef86d7c7f841c8da55c69",
+    "category": "Runes"
+  },
+  "lesser-ward-rune": {
+    "name": "Lesser Ward Rune",
+    "file": "35e18e19ac_AddedWardLesser.png",
+    "sha256": "a0f30f5bc3b7e38761462822afb3bbc8c499b430c5d600c50aa3649935774014",
+    "category": "Runes"
+  },
+  "mind-rune": {
+    "name": "Mind Rune",
+    "file": "4be6331480_ManaRune.png",
+    "sha256": "476bfe39545fb9363a14e50b4525b7e72c2e701cfb97cab333475d9a0171e5e5",
+    "category": "Runes"
+  },
+  "opilotis-soul-core-of-assault": {
+    "name": "Opiloti's Soul Core of Assault",
+    "file": "ce5c1bdfdc_NewSoulCoreFrenzyCharge.png",
+    "sha256": "9d717581a39cf98e001d112152349aa99ffab9993746dcde74ee5742d795aa3c",
+    "category": "Vaal"
+  },
+  "perfect-charging-rune": {
+    "name": "Perfect Charging Rune",
+    "file": "77fdb3f9be_WardRegenerationPerfect.png",
+    "sha256": "f3fee904085b5fa60b52b27d8b13e718512cc8436b074b23a9c8fa4b81536634",
+    "category": "Runes"
+  },
+  "perfect-rebirth-rune": {
+    "name": "Perfect Rebirth Rune",
+    "file": "dc0702aabd_PerfectRuneLifeRecovery.png",
+    "sha256": "4955cebd61d73e953dc39d57181523078f2eafbcddebda3bf57807a2949c3309",
+    "category": "Runes"
+  },
+  "perfect-robust-rune": {
+    "name": "Perfect Robust Rune",
+    "file": "ab65433f7e_PerfectRuneStrength.png",
+    "sha256": "d66b829a3e0d04c0a0209e401fbad7c98d40fb85765b80251b9325a71b83494f",
+    "category": "Runes"
+  },
+  "quipolatls-thesis": {
+    "name": "Quipolatl's Thesis",
+    "file": "2ab351d258_SoulCoreScience.png",
+    "sha256": "a3ebd853243478f433cb6e2d5ba6840eccb7667ac1c4ffffa791768f2edbe4d1",
+    "category": "Vaal"
+  },
+  "rebirth-rune": {
+    "name": "Rebirth Rune",
+    "file": "bbbb060773_LifeRecoveryRune.png",
+    "sha256": "8842e37a26d62268530f2100fba8f43608eca318842bbb389bd1313ca67283dc",
+    "category": "Runes"
+  },
+  "resolve-rune": {
+    "name": "Resolve Rune",
+    "file": "d988cf54fc_IntRune.png",
+    "sha256": "a66a989286634d5cbd8d99410233e38befe01e3f01756c68e34d9269c019b9a1",
+    "category": "Runes"
+  },
+  "robust-rune": {
+    "name": "Robust Rune",
+    "file": "1e585207d2_StrengthRune.png",
+    "sha256": "53be617ec05e193a1295b4b46b9a7fc1af5d8b1a08c26b65b4abcc7d696f0aad",
+    "category": "Runes"
+  },
+  "rune-of-confrontation": {
+    "name": "Rune of Confrontation",
+    "file": "159530efbe_EarlyMythicRune13.png",
+    "sha256": "fdeb2c916a60e902e7c63c9e4d67d5d2314a04dbb7ae428d789289001da3ef29",
+    "category": "Runes"
+  },
+  "rune-of-culmination": {
+    "name": "Rune of Culmination",
+    "file": "c3b6dea9ad_EarlyMythicRune4.png",
+    "sha256": "7996fd74723e37f5ba247af0264e3307d0678a4da669250b489d8c1f87f5f27d",
+    "category": "Runes"
+  },
+  "rune-of-vital-flame": {
+    "name": "Rune of Vital Flame",
+    "file": "9662dc131d_EarlyMythicRune12.png",
+    "sha256": "72447c5c165296aaee1d9ca86d528b02584aed1ca9b6d955597002172b62e093",
+    "category": "Runes"
+  },
+  "saqawals-rune-of-memory": {
+    "name": "Saqawal's Rune of Memory",
+    "file": "6a71f0e666_NewRune7.png",
+    "sha256": "a080ad53debe8ee9f6c8b0477406851a22a9490ac6d7cf7021b33c86faad41ae",
+    "category": "Runes"
+  },
+  "soul-core-of-puhuarte": {
+    "name": "Soul Core of Puhuarte",
+    "file": "6390ebeaa6_GreaterSoulCoreFire.png",
+    "sha256": "c50362c1a19100c5950d99fe55d3a2f3cedfd81ca16ab83b7dcbe7f1d0c683a2",
+    "category": "Vaal"
+  },
+  "soul-core-of-tzamoto": {
+    "name": "Soul Core of Tzamoto",
+    "file": "d437c04d5e_GreaterSoulCoreCold.png",
+    "sha256": "a76fad0937e4f86cff5e8bcabcddb79e1dd42e2de1cd09c271fd76994516635f",
+    "category": "Vaal"
+  },
+  "soul-core-of-xopec": {
+    "name": "Soul Core of Xopec",
+    "file": "3dffadfa9a_GreaterSoulCoreLightning.png",
+    "sha256": "b5fd0b467a501868caf8ac33b76f67247209627e2d804b536ebe396745663144",
+    "category": "Vaal"
+  },
+  "soul-core-of-zantipi": {
+    "name": "Soul Core of Zantipi",
+    "file": "bf932f7001_GreaterSoulCoreint.png",
+    "sha256": "0d881fe8dc1f72da11d03a6dd3bf2297d00b6652faf5241d69d996b17257ee8d",
+    "category": "Vaal"
+  },
+  "storm-rune": {
+    "name": "Storm Rune",
+    "file": "98319b3998_LightningRune.png",
+    "sha256": "fa1f8f9c00e1d11fe814e272d4618ffce78572ad13d13c9fca9242ef83b7f765",
+    "category": "Runes"
+  },
+  "tacatis-soul-core-of-affliction": {
+    "name": "Tacati's Soul Core of Affliction",
+    "file": "276b585906_NewSoulCoreChaos1.png",
+    "sha256": "3a6faa41aaf5addb6e950f961a797467e36b3551ccc0f931751f1002276c654e",
+    "category": "Vaal"
+  },
+  "thane-lelds-rune-of-spring": {
+    "name": "Thane Leld's Rune of Spring",
+    "file": "b2966e8da7_NewRune19.png",
+    "sha256": "e9de2419cb640474e7419e0f7dfa1b00db5502d76fda951327feb22fdae486ea",
+    "category": "Runes"
+  },
+  "thane-myrks-rune-of-summer": {
+    "name": "Thane Myrk's Rune of Summer",
+    "file": "f1bf657be5_NewRune17.png",
+    "sha256": "1b70ec95cf6d4af49f5a8664dbc793636b497b70012dc70947ab4cf2a5b073a9",
+    "category": "Runes"
+  },
+  "uromotis-soul-core-of-attenuation": {
+    "name": "Uromoti's Soul Core of Attenuation",
+    "file": "25919ac93d_NewSoulCoreCurses2.png",
+    "sha256": "a5f73d5a13e8e1a2f8c92e45ef3ac90d768c8d00c8b6b13fc516171820116766",
+    "category": "Vaal"
+  },
+  "voranas-carnage": {
+    "name": "Vorana's Carnage",
+    "file": "c3f3a5bf14_GameWarpRunePhysical.png",
+    "sha256": "1e5859bcaeddf95b7b40022aa2876ec6e3755c294597ec2f1d3d86ca9cc31d1d",
+    "category": "Runes"
+  },
+  "warding-rune-of-annihilation": {
+    "name": "Warding Rune of Annihilation",
+    "file": "6abd9d3594_RunicWard16.png",
+    "sha256": "37f68a658833b63dbc6d5ca4c537e07bd10f368c043f0f4ba05c495972a8c216",
+    "category": "Runes"
+  },
+  "warding-rune-of-armature": {
+    "name": "Warding Rune of Armature",
+    "file": "f48bd622f8_RunicWard18.png",
+    "sha256": "55678304a018bf8bf54ef1b36506bd09c826b5cf715593e88581cc04a520ba4f",
+    "category": "Runes"
+  },
+  "warding-rune-of-bodyguards": {
+    "name": "Warding Rune of Bodyguards",
+    "file": "0a468cc91f_RunicWard23.png",
+    "sha256": "c74309c72ccf459bbf66460a069f72b35ac9b4d917ee580665811c61eb713215",
+    "category": "Runes"
+  },
+  "warding-rune-of-courage": {
+    "name": "Warding Rune of Courage",
+    "file": "3a80888429_RunicWard9.png",
+    "sha256": "d8660cfde71fdae46b9a4b5d32bbf0b10ee928d81867cbc7943c90295643c15b",
+    "category": "Runes"
+  },
+  "warding-rune-of-desperation": {
+    "name": "Warding Rune of Desperation",
+    "file": "2662ce564a_RunicWard4.png",
+    "sha256": "ce43715394f65bad67b1b5d64d6a01bb4918a3ac7e688200aebfda8f5420fdc8",
+    "category": "Runes"
+  },
+  "warding-rune-of-disintegration": {
+    "name": "Warding Rune of Disintegration",
+    "file": "54ed17499a_RunicWard3.png",
+    "sha256": "056828428730a4ffee271e7f883c515cc68f236b79c77c4c57f0bd943a93f3d8",
+    "category": "Runes"
+  },
+  "warding-rune-of-equinox": {
+    "name": "Warding Rune of Equinox",
+    "file": "d636760a41_RunicWard20.png",
+    "sha256": "8df05bddcf2a26d6ba5d32e74dfbd53530d58e54a49bf5460f23c7f2d8289005",
+    "category": "Runes"
+  },
+  "warding-rune-of-glancing": {
+    "name": "Warding Rune of Glancing",
+    "file": "dcdd116775_RunicWard13.png",
+    "sha256": "2372c4911a380299b8c06afa6ab3235701f1e43e26fdc9cd177c788fd99b739b",
+    "category": "Runes"
+  },
+  "warding-rune-of-nourishment": {
+    "name": "Warding Rune of Nourishment",
+    "file": "5c516d4bf8_RunicWard15.png",
+    "sha256": "c64e9e61f1d708192c28c3a2a2e52435521361742899bbadd6d15948ba956eea",
+    "category": "Runes"
+  },
+  "warding-rune-of-obsession": {
+    "name": "Warding Rune of Obsession",
+    "file": "d3b0901b07_RunicWard19.png",
+    "sha256": "7209529341a368cab95ef5572e9da5da9617528b1a748e9e3922f017936bfd39",
+    "category": "Runes"
+  },
+  "warding-rune-of-protection": {
+    "name": "Warding Rune of Protection",
+    "file": "f81320137b_RunicWard2.png",
+    "sha256": "58da9c4d2cd96b1974e11ad9e3128d8912670a57ae10517055a6981227570066",
+    "category": "Runes"
+  },
+  "warding-rune-of-salvaging": {
+    "name": "Warding Rune of Salvaging",
+    "file": "c14d4dd553_RunicWard21.png",
+    "sha256": "b0eb1240d1665da29722fbfc5384e58ce0f1402b31f63f82abba1177296506a5",
+    "category": "Runes"
+  },
+  "warding-rune-of-stability": {
+    "name": "Warding Rune of Stability",
+    "file": "089be64017_RunicWard10.png",
+    "sha256": "353367260357db95991912b73fa698c0bcbbc42be04ae183da48c8c4f8850234",
+    "category": "Runes"
+  },
+  "warding-rune-of-symbiosis": {
+    "name": "Warding Rune of Symbiosis",
+    "file": "5aefb386bc_RunicWard8.png",
+    "sha256": "f606ed9c2a8de046d8028df1f30f6e348f516b51c52de224f368942623dbf49c",
+    "category": "Runes"
+  },
+  "zalatls-soul-core-of-insulation": {
+    "name": "Zalatl's Soul Core of Insulation",
+    "file": "80c455f775_NewSoulCoreLightning.png",
+    "sha256": "ca66b52aff4b2e8d3fd35dfa0c947d75fc9505110f1433eaf867c86cfd47a485",
+    "category": "Vaal"
+  },
+  "stoat-idol": {
+    "name": "Stoat Idol",
+    "file": "azmerisocketablestoat.webp",
+    "sha256": "6a823b3a437740e40c4e87cb2a13c8ed99bf42cab1e31d846c854fe91cc46f9b",
+    "category": "Ritual",
+    "url": "https://assets.poe.ninja/poe2/items/soulcore/azmerisocketablestoat.webp"
+  },
+  "hawk-idol": {
+    "name": "Hawk Idol",
+    "file": "azmerisocketablehawk.webp",
+    "sha256": "a03d531b696618b27193f0408aec515ac8e0013fd8f995daa71596b6becf9176",
+    "category": "Ritual",
+    "url": "https://assets.poe.ninja/poe2/items/soulcore/azmerisocketablehawk.webp"
+  },
+  "panther-idol": {
+    "name": "Panther Idol",
+    "file": "azmerisocketablepanther.webp",
+    "sha256": "f9db9ec29b001c8464d8c93a2cc351501090e9d40732129daa265212d01f6d80",
+    "category": "Ritual",
+    "url": "https://assets.poe.ninja/poe2/items/soulcore/azmerisocketablepanther.webp"
   }
 }

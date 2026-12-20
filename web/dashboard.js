@@ -49,7 +49,8 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
   const off=new Set();
   const isSnapshot=()=>mode==='snapshots';
   const clearRowSelection=()=>off.clear();
-  const choices=()=>visible.filter(i=>!off.has(i.key)&&valid(i));
+  const selectable=i=>valid(i)&&!i.belowMinimum;
+  const choices=()=>visible.filter(i=>!off.has(i.key)&&selectable(i));
   const controls=['#filterPanel','#morePanel','#rowMenu'];
   const dateTitle=s=>new Date(s).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'medium'});
   function relative(time) {
@@ -123,13 +124,17 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
     };
   }
   function panelRows(panel,kind) {
-    const normal=new Map(), review=[];
+    const normal=new Map(), separate=[];
     for(const item of panel.items) {
-      if(!valid(item)){review.push({...item,kind,price:null,value:null,key:kind+'?'+review.length});continue;}
+      if(!valid(item)){separate.push({...item,kind,price:null,value:null,key:kind+'?'+separate.length});continue;}
+      if(belowSocketMinimum(item)){
+        separate.push({...item,kind,price:rate(item),value:null,belowMinimum:true,key:kind+'!'+separate.length});
+        continue;
+      }
       if(!normal.has(item.id)) normal.set(item.id,{...item,kind,price:rate(item),quantity:0,key:kind+'|'+item.id});
       normal.get(item.id).quantity+=item.quantity;
     }
-    return [...normal.values()].map(i=>({...i,value:i.price==null?null:i.price*i.quantity})).concat(review);
+    return [...normal.values()].map(i=>({...i,value:i.price==null?null:i.price*i.quantity})).concat(separate);
   }
   function drawTabs() {
     const loc=latest(), kinds=wholeSet(loc), test=$('#dataset').value!=='live';
@@ -188,7 +193,27 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
   }
   function balanceHistory(scans,matches,session=null) {
     const points=[], balances=new Map();
-    const value=(p,k)=>total(panelRows(p,k).filter(i=>matches(i)&&!off.has(i.key)));
+    const minimums=socketRates()?.minimums, socketsByPanel=new Map(), socketChanges=new Map();
+    function adjust(stacks,sign) {
+      for(const row of stacks) {
+        const change=socketChanges.get(row.id)??{quantity:0,value:0};
+        change.quantity+=sign*row.quantity;
+        if(row.value!=null&&matches(row)) change.value+=sign*row.value;
+        socketChanges.set(row.id,change);
+      }
+    }
+    function value(panel,kind) {
+      const items=panelRows(panel,kind);
+      if(minimums) {
+        const stacks=items.filter(i=>valid(i)&&minimums[i.id]>1&&!Object.hasOwn(prices,i.id)&&!off.has(kind+'|'+i.id));
+        if(socketsByPanel.has(kind)) {
+          adjust(socketsByPanel.get(kind),-1);
+          adjust(stacks,1);
+        }
+        socketsByPanel.set(kind,stacks);
+      }
+      return total(items.filter(i=>matches(i)&&!off.has(i.key)));
+    }
     const start=session ? Date.parse(session.started_at) : -Infinity;
     if(session) {
       for(const [k,p] of Object.entries(session.before)) {
@@ -211,7 +236,13 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
         balances.set(p.kind,next);
         changed=true;
       }
-      if(changed) points.push({time,growth,value:[...balances.values()].reduce((a,b)=>a+b,0)});
+      if(changed) {
+        // As in wealth comparisons, splitting or depositing unchanged quantities
+        // can cross the cutoff and change the visible balance without earning loot.
+        let net=growth;
+        for(const change of socketChanges.values()) if(!change.quantity) net-=change.value;
+        points.push({time,growth:net,value:[...balances.values()].reduce((a,b)=>a+b,0)});
+      }
     }
     return points;
   }
@@ -260,7 +291,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
       '<p>No priced items in this selection.</p>';
   }
   function updateChoice(matches=matcher()) {
-    const yes=choices(), snap=isSnapshot(), available=visible.filter(valid);
+    const yes=choices(), snap=isSnapshot(), available=visible.filter(selectable);
     const totalTag=$('#selectedTotal');
     totalTag.innerHTML='Selected total <b class="'+(snap?tone(total(yes)):'')+'">'+
       (yes.length&&!yes.some(i=>i.value!=null)?'—':compactDiv(total(yes),snap))+'</b>';
@@ -275,7 +306,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
       all.indeterminate=yes.length>0&&yes.length<available.length;
     }
     const missing=yes.filter(i=>i.price==null).length;
-    const review=visible.length-available.length;
+    const review=visible.filter(i=>!valid(i)).length;
     $('#stats').innerHTML='<span>'+yes.length+' of '+available.length+' items selected'+(missing?' · '+missing+' unpriced':'')+
       (review?' · '+review+' need review':'')+'</span><span>Priced subtotal · '+num(total(yes))+' div</span>';
     breakdown(yes);
@@ -299,15 +330,18 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
       const ok=valid(i), text=i.name==='Unknown'&&i.review_reason?i.review_reason:i.name;
       const unitHtml=ok?(i.price==null?'<span class="muted">Unpriced</span>':unit(i)):'Review';
       const action=ok?'focus':'correct';
+      const totalCell=i.belowMinimum?
+        '<td class="muted" title="Stack below 3 Chaos. Click the unit price to override.">Below 3c</td>':
+        '<td title="'+exact(i.value)+'" class="'+(snap?tone(i.value):'')+'">'+compactDiv(i.value,snap)+'</td>';
       return '<tr data-index="'+n+'">'+(snap?'':'<td class="boxCol"><input type="checkbox" aria-label="Select '+esc(text)+'" data-pick="'+n+'" '+
-        (!ok?'disabled':off.has(i.key)?'':'checked')+'></td>')+
+        (!selectable(i)?'disabled':off.has(i.key)?'':'checked')+'></td>')+
         '<td><button class="itemName" data-action="'+action+'" title="'+esc(ok?'See values for '+text:'Review this tab')+'">'+
         image(i.id)+'<span>'+esc(text)+'</span></button></td>'+
         (snap?'':'<td><button class="tabCell" data-action="tab" title="'+esc(labels[i.kind])+'">'+tabIcon(i.kind)+esc(stashName(i.kind))+'</button></td>')+
         '<td class="'+(snap?tone(i.quantity):'')+'">'+(snap?signedQty(i.quantity):num(i.quantity))+'</td>'+
         '<td title="'+esc(exact(i.price)+' per item')+'">'+(snap||i.name==='Divine Orb'?unitHtml:
         '<button class="rateCell'+(Object.hasOwn(prices,i.id)?' manual':'')+'" data-action="'+(ok?'price':'correct')+'">'+unitHtml+'</button>')+'</td>'+
-        '<td title="'+exact(i.value)+'" class="'+(snap?tone(i.value):'')+'">'+compactDiv(i.value,snap)+'</td>'+
+        totalCell+
         (snap?'<td class="actCol"><button data-action="edit" aria-label="Edit '+esc(text)+'" title="Edit item">'+icon('pencil')+'</button>'+
           '<button data-action="remove" aria-label="Delete '+esc(text)+'" title="Delete item">'+icon('bin')+'</button></td>':'')+'</tr>';
     };
@@ -328,11 +362,13 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
       '</tr></thead><tbody>'+(body||empty(message,6))+'</tbody></table>';
     updateChoice(matches);
     if(!snap) {
-      const partial=rows.filter(i=>!valid(i)||i.value==null).length;
+      const small=rows.filter(i=>i.belowMinimum).length;
+      const unpriced=rows.filter(i=>selectable(i)&&i.price==null).length;
       const needs=rows.filter(i=>!valid(i)).length;
       const link=(key,text)=>'<button class="link" data-status="'+key+'">'+text+'</button>';
-      $('#scanNotes').innerHTML=partial?'Excluded from wealth · '+[needs?link('pending',needs+' to review'):'',
-        partial>needs?link('unpriced',(partial-needs)+' unpriced'):''].filter(Boolean).join(' · '):'';
+      const notes=[needs?link('pending',needs+' to review'):'',unpriced?link('unpriced',unpriced+' unpriced'):'',
+        small?small+' socket '+(small===1?'stack':'stacks')+' below 3c':''].filter(Boolean);
+      $('#scanNotes').innerHTML=notes.length?'Excluded from wealth · '+notes.join(' · '):'';
       $$('[data-status]').forEach(b=>b.onclick=()=>{
         const active=$('#filter').value===b.dataset.status;
         clearFilters();
@@ -344,6 +380,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
 
   function showRate(i) {
     modal('Set unit price','<form id="rateForm">'+cell(i)+'<p>Set a price in Divine Orbs per item. Leave it blank to restore the saved rate. Your override applies to this item across tabs.</p>'+
+      (db.market?.sockets?.minimums?.[i.id]?'<p>A manual price includes stacks below the 3 Chaos minimum.</p>':'')+
       '<label>Div per item<input id="onePrice" type="number" step="any" min="0" max="1000000000000" value="'+(i.price??'')+'"></label>'+
       '<div class="line actions"><button type="button" class="link" id="clearPrice">Restore rate</button><button type="submit" class="primary">Save price</button></div></form>');
     const input=$('#onePrice');
@@ -537,7 +574,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
     selected=new Set([k]);clearRowSelection();drawTabs();
   }
   function toggleAllRows(on) {
-    for(const i of visible) if(valid(i)) on?off.delete(i.key):off.add(i.key);
+    for(const i of visible) if(selectable(i)) on?off.delete(i.key):off.add(i.key);
     $$('#holdings input[data-pick]:enabled').forEach(el=>el.checked=on);
     updateChoice();
   }
@@ -641,7 +678,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
     $('#download').onclick=()=>downloadItemsCsv(choices(),isSnapshot()?'Atlas Ledger snapshot.csv':'Atlas Ledger holdings.csv');
     $('#refresh').onclick=async()=>{
       const btn=$('#refresh');
-      btn.disabled=true;
+      btn.disabled=$('#refreshSockets').disabled=true;
       try{
         await priceQueue;
         const fresh=await api('boot'), all=$('#all').checked||!wholeSet().length;
@@ -653,7 +690,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
         renderStash();
         notify('Done · Refreshed local readings.');
       }catch(err){notify(err.message,true);}
-      finally{btn.disabled=false;}
+      finally{btn.disabled=$('#refreshSockets').disabled=false;}
     };
     setInterval(age,30000);
   }

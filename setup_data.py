@@ -1,4 +1,4 @@
-"""Install pinned TrueDiv templates and optionally add Forgemark recognition."""
+"""Install pinned TrueDiv templates and optional exchange icons."""
 import argparse
 import hashlib
 import json
@@ -16,24 +16,26 @@ SUPPLEMENT = ROOT / "supplemental-templates.json"
 FORGEMARKS = ROOT / "forgemark-templates.json"
 
 
-def install_forgemarks(local_icons=None):
+def install_icons(manifest, local_icons=None, *, idols=False):
     """Verify cached icons first. Supplying a local folder prevents all downloads."""
-    manifest = json.loads(FORGEMARKS.read_text(encoding="utf-8"))
+    host = "assets.poe.ninja" if idols else "web.poecdn.com"
+    prefix = "/poe2/items/soulcore/" if idols else "/gen/image/"
+    suffix = ".webp" if idols else ".png"
     limit = 512 * 1024
     directory = ROOT / "data" / "supplement"
     for key, info in manifest.items():
         if not key.isascii() or not key.replace("-", "").isalnum():
-            raise ValueError("Invalid Forgemark ID.")
+            raise ValueError("Invalid icon ID.")
         name, url = info["file"], info["url"]
         parts = urllib.parse.urlsplit(url)
-        if (parts.scheme != "https" or parts.netloc != "web.poecdn.com"
-                or not parts.path.startswith("/gen/image/") or parts.query or parts.fragment
+        if (parts.scheme != "https" or parts.netloc != host
+                or not parts.path.startswith(prefix) or parts.query or parts.fragment
                 or name != parts.path.split("/")[-1] or Path(name).name != name
-                or not name.endswith(".png")):
-            raise ValueError(f"Invalid Forgemark icon URL for {key}")
-        dest = (directory / (key + ".png")).resolve()
+                or not name.endswith(suffix)):
+            raise ValueError(f"Invalid icon URL for {key}")
+        dest = (directory / (key + suffix)).resolve()
         if not dest.is_relative_to(directory):
-            raise ValueError("Invalid Forgemark path.")
+            raise ValueError("Invalid icon path.")
         digest = info["sha256"]
         if (dest.is_file() and dest.stat().st_size <= limit
                 and hashlib.sha256(dest.read_bytes()).hexdigest() == digest):
@@ -45,15 +47,21 @@ def install_forgemarks(local_icons=None):
             with urllib.request.urlopen(url, timeout=30) as source:
                 data = source.read(limit + 1)
         if len(data) > limit or hashlib.sha256(data).hexdigest() != digest:
-            raise ValueError(f"Forgemark checksum failed for {key}")
+            raise ValueError(f"Icon checksum failed for {key}")
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
-    print(f"Verified {len(manifest)} Forgemark templates.")
+    print(f"Verified {len(manifest)} templates for {host}.")
+
+
+def install_forgemarks(local_icons=None):
+    install_icons(json.loads(FORGEMARKS.read_text(encoding="utf-8")), local_icons)
 
 
 def install_supplement(source):
     """Include official icons which were missing from the exchange cache."""
     for key, info in json.loads(SUPPLEMENT.read_text(encoding="utf-8")).items():
+        if "url" in info:
+            continue
         if not key.isascii() or not key.replace("-", "").isalnum():
             raise ValueError("Invalid catalogue ID.")
         name = info["file"]
@@ -95,6 +103,8 @@ if __name__ == '__main__':
                         help='Also fetch missing pinned Forgemark and Bloodvial icons from web.poecdn.com.')
     parser.add_argument('--forgemark-dir', type=Path, metavar='FOLDER',
                         help='Use the original CDN filenames from a local folder instead of downloading icons.')
+    parser.add_argument('--idols', action='store_true', help='Fetch additional pinned idol icons from poe.ninja.')
+    parser.add_argument('--idol-dir', type=Path, metavar='FOLDER', help='Use cached poe.ninja idol icons.')
     args = parser.parse_args()
     if args.archive:
         install(args.archive)
@@ -109,3 +119,6 @@ if __name__ == '__main__':
             install(tmp)
     if args.forgemarks or args.forgemark_dir is not None:
         install_forgemarks(args.forgemark_dir)
+    if args.idols or args.idol_dir is not None:
+        extra = json.loads(SUPPLEMENT.read_text(encoding="utf-8"))
+        install_icons({k: v for k, v in extra.items() if "url" in v}, args.idol_dir, idols=True)
