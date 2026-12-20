@@ -1,11 +1,38 @@
-.venv/
-__pycache__/
-*.pyc
+# User state, game logs, recognition inputs and screenshots
 data/
 local/
+Client.txt
+*.log
 *.jsonl
 *.png
 *.jpg
 *.jpeg
+*.webp
+*.bmp
+*.json
+!templates.sha256.json
+!supplemental-templates.json
+!forgemark-templates.json
+
+# Local configuration and Python caches
+.env
+.env.*
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Generated packages and downloaded archives
 dist/
 build/
+*.exe
+*.spec
+*.zip
+*.bundle
+*.tar.gz

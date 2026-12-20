@@ -93,6 +93,8 @@ if __name__ == '__main__':
     parser.add_argument('archive', nargs='?', type=Path)
     parser.add_argument('--forgemarks', action='store_true',
                         help='Also fetch missing pinned Forgemark and Bloodvial icons from web.poecdn.com.')
+    parser.add_argument('--forgemark-dir', type=Path, metavar='FOLDER',
+                        help='Use the original CDN filenames from a local folder instead of downloading icons.')
     args = parser.parse_args()
     if args.archive:
         install(args.archive)
@@ -105,5 +107,5 @@ if __name__ == '__main__':
                 tmp.write(chunk)
             tmp.seek(0)
             install(tmp)
-    if args.forgemarks:
-        install_forgemarks()
+    if args.forgemarks or args.forgemark_dir is not None:
+        install_forgemarks(args.forgemark_dir)

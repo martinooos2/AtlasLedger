@@ -56,8 +56,8 @@ The … menu at the end of the toolbar includes Import scans, Watch folder,
 Export selected CSV and Use saved prices. Sell prepares a local list
 you can copy or download. Nothing is posted to the game.
 
-Wealth values recorded holdings at current rates. Choose Total or Hourly
-for 24 hours, 7 days, 30 days or all time, ending at the latest reading.
+Wealth uses current rates for recorded holdings. Choose Growth, Total or
+Hourly. Pick a period ending at the latest reading or an active session.
 
 Track map loot automatically
 
@@ -125,7 +125,7 @@ stash\\<type>.json, inventory.json, prices.json, sessions\\<id>.json and
 farming.jsonl as you use each feature. Scans save text only. Prices are dated
 estimates.
 
-This personal preview includes local recognition data. Source and component
+This build includes local recognition data. Source and component
 notices are in _internal\\notices. The game and item artwork belong to
 Grinding Gear Games. Atlas Ledger is an independent project.
 """
@@ -164,12 +164,20 @@ def notices(folder):
                 shutil.copyfile(dist.locate_file(item), target)
     # Include the matching code and build instructions. Never include player files.
     with ZipFile(folder / "Atlas Ledger source.zip", "w", ZIP_DEFLATED) as archive:
-        for pattern in ("*.py", "*.json", "README.md", "requirements.txt", "LICENSE*",
-                        "*.cmd", "atlas/*.py", "tests/*.py", "vendor/README.md",
-                        "vendor/truediv/*.py", "web/*"):
-            for path in ROOT.glob(pattern):
-                if path.is_file():
-                    archive.write(path, path.relative_to(ROOT))
+        for path in source_files():
+            archive.write(path, path.relative_to(ROOT))
+
+
+def source_files():
+    """Keep local settings, arbitrary root scripts and cached assets out of the source ZIP."""
+    for name in (".gitignore", "app.py", "build_windows.py", "setup_data.py",
+                 "Start Atlas Ledger.cmd", "README.md", "requirements.txt", "requirements-build.txt",
+                 "LICENSE", "LICENSE-EXCEPTION", "templates.sha256.json", "supplemental-templates.json",
+                 "forgemark-templates.json", "vendor/README.md"):
+        yield ROOT / name
+    for pattern in ("atlas/*.py", "tests/*.py", "vendor/truediv/*.py",
+                    "web/*.css", "web/*.js", "web/index.html", "web/mark.svg"):
+        yield from sorted(ROOT.glob(pattern))
 
 
 def main():

@@ -1,6 +1,10 @@
 # Atlas Ledger
 
-Atlas Ledger 0.11 is a local PoE 2 stash and farming tracker for Windows. It reads visible game panels and imported screenshots with TrueDiv's offline inventory engine. The dashboard connects to 127.0.0.1 and needs no game account.
+Atlas Ledger is a local Path of Exile 2 stash and farming tracker for Windows. It reads visible game panels and imported screenshots with TrueDiv's offline inventory engine. The dashboard connects to 127.0.0.1 and needs no game account.
+
+[Build from source](#development) · [Package the Windows app](#portable-windows-build) · [Source layout](#source-layout) · [License](#license)
+
+The `v0.11` tag contains the source shipped with the portable Windows release. The `main` branch adds wealth growth, hourly breakdowns and an active session range. The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
 
 ## Start here
 
@@ -37,7 +41,7 @@ Search by item name or open **Filters** for category, price status and minimum t
 
 **… → Export selected CSV** downloads a spreadsheet-ready list. **Sell** prepares a local list of positively priced items with an optional discount. Copy it or download it as CSV. Atlas Ledger never posts a sale.
 
-The **Wealth** graph values recorded holdings at current rates. **Total** shows holdings over time. **Hourly** shows changes by clock hour and needs two readings. Choose **24 Hours**, **7 Days**, **30 Days** or **All time**. Each range ends at the latest reading. Hover over the line to inspect values.
+The **Wealth** graph values recorded holdings at current rates. **Growth** shows cumulative changes from a baseline. **Total** shows holdings over time. **Hourly** groups changes by local clock hour and needs two readings. Select a period from 15 minutes to 30 days, **All time**, or **Session** during a wealth session. Hover over the line to inspect values.
 
 The tracker keeps one balance per recognized layout and cannot distinguish two tabs of the same layout by name. It cannot read unopened tabs. After transfers, refresh both locations to avoid double counting.
 
@@ -102,7 +106,9 @@ In **Farming**, choose one panel and take the first reading before the run. Star
 
 Review uncertain stacks, verify the number of runs, enter total costs in div, uncheck transfers and save. Resolve uncertain entries or confirm a partial estimate. A missed starting balance can inflate a gain. Test scans cannot be saved as income. **Sessions → Farming runs** lists saved comparisons separately from wealth sessions and can export filtered history as JSONL.
 
-### Try the mixed loot example
+### Optional mixed loot examples
+
+These controls appear only when local test readings are installed. The public source excludes player readings and screenshots.
 
 When the optional test data is installed, open **Farming** and select **Rearranged**. The first two readings have the same recognized quantities. A movement label such as R5 C1 → R4 C8 shows the row and column of a stack before and after the move. Choose **Inventory cleared** for the last two readings. **Empty → loot** uses the last screenshot as a hypothetical empty starting balance for the first one. This illustrates inventory value only. The screenshots do not establish which items were picked up during a map.
 
@@ -144,21 +150,45 @@ The inventory and stash files mirror the latest readings. Back up the entire `lo
 
 The app stores structured readings. It does not save screenshot files, chat messages or copied file paths in the ledger. While the app runs, the Windows reader checks F8 and the active window. In a verified, focused hideout, Auto-scan listens for tab changes and checks the stash title up to four times per second. It watches the inventory grid only while the stash is visible. The scanner releases temporary images after use. Crops of imported files can remain in browser memory until the page closes. The app does not read game memory, issue keystrokes or poll the clipboard. Keep the local data folder private.
 
+## Source layout
+
+| Location | Purpose |
+| --- | --- |
+| [app.py](app.py) | Local HTTP server, dashboard API and startup |
+| [atlas/](atlas/) | Capture, inventory and stash readers, pricing, storage, sessions and snapshots |
+| [atlas/live.py](atlas/live.py) and [atlas/maplog.py](atlas/maplog.py) | Hideout detection and automatic capture |
+| [atlas/desktop.py](atlas/desktop.py) and [atlas/tray.py](atlas/tray.py) | Windows desktop launcher and tray menu |
+| [web/](web/) | HTML, CSS, JavaScript and SVG served directly by Python |
+| [vendor/truediv/](vendor/truediv/) | Adapted offline recognition code and [change notes](vendor/README.md) |
+| [setup_data.py](setup_data.py) and the three JSON manifests | Install and verify recognition inputs |
+| [tests/](tests/) | Python unit tests, simulated window and log events, and recognition checks |
+| [build_windows.py](build_windows.py) | Windows executable, tray icon, runtime assets and source archive |
+
 ## Development
 
-The prepared workspace already includes a Python 3.12 environment and the data cache. For a fresh checkout with Python 3.12 on Windows run the following in PowerShell from this folder.
+Use 64-bit Python 3.12 on Windows. Open PowerShell in the repository root. The dashboard uses plain JavaScript with no separate frontend build.
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe setup_data.py
+.\.venv\Scripts\python.exe setup_data.py --forgemarks
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests
 .\.venv\Scripts\python.exe -B app.py
 ```
 
-Setup downloads the pinned TrueDiv source archive and checks recognition data against `templates.sha256.json` and `supplemental-templates.json`. Run setup again if an older installation lacks the Ancient Liquid, Wombgift or Essence templates. To use a local archive, pass its path to `setup_data.py`. Add `--forgemarks` to the setup command to fetch missing Forgemark and Bloodvial icons from the game CDN and verify them against `forgemark-templates.json`. The app itself works offline.
+Setup downloads the [pinned TrueDiv archive](https://codeload.github.com/NatanB4/truediv/zip/14c9541ee6a0291dd43a368b8eb852f5bd30670a) and checks recognition data against [templates.sha256.json](templates.sha256.json) and [supplemental-templates.json](supplemental-templates.json). The `--forgemarks` option also fetches Forgemark and Bloodvial icons from the game CDN and verifies them against [forgemark-templates.json](forgemark-templates.json). The resulting 444 files stay in the ignored `data/` directory. The app works offline after setup.
 
-A clean checkout has no saved market rates or user scans. For separate calibration runs use `app.py --data-dir local/calibration-run --calibrate before.png after.png`. This replaces the calibration file in the specified folder.
+For offline asset setup, supply the pinned archive and a folder containing the 17 icon files using the original filenames in the Forgemark manifest.
+
+```powershell
+.\.venv\Scripts\python.exe setup_data.py "D:\cache\truediv.zip" --forgemark-dir "D:\cache\icons"
+```
+
+Running `app.py` opens the development dashboard in your browser. Use Ctrl+C in the terminal to stop it. Use the packaged EXE for the tray, automatic session timing and Auto-scan enabled by default. The dashboard can still import screenshots in development mode.
+
+A clean checkout has no market snapshot, price overrides or player scans. Click an item price to enter its value in Divine Orbs. If you have an Atlas Ledger market snapshot, place only `market.json` in the installation's `local/` directory before launch. The portable release used a dated estimate. Prices do not refresh automatically.
+
+For separate calibration runs use `app.py --data-dir local/calibration-run --calibrate before.png after.png`. This replaces the calibration file in the specified folder.
 
 ## Portable Windows build
 
@@ -167,11 +197,18 @@ The Windows folder includes Python, recognition templates and the dashboard. Mov
 To build a new folder from a prepared source installation on 64-bit Windows, run these commands from the project directory.
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
+.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
 .\.venv\Scripts\python.exe build_windows.py
+& ".\dist\Atlas Ledger\Atlas Ledger.exe"
 ```
 
-The default destination is `dist\Atlas Ledger`. Use `--out` with another parent directory for a fresh build. The builder leaves existing folders untouched. For a personal preview, `--examples` includes optional calibration readings, loot examples, tab labels and a dated market snapshot. It skips personal scan history, manual prices, active balances and saved sessions.
+The default destination is `dist\Atlas Ledger`. Use `--out` with another parent directory for a fresh build. The builder leaves existing folders untouched. The executable needs its sibling `_internal` directory. The build includes the matching source under `_internal\notices\Atlas Ledger source.zip`.
+
+### Keeping a public repository clean
+
+Keep the [ignore rules](.gitignore) in place. Review `git status --short` and `git diff --cached --stat` before publishing. Keep `local/`, `data/`, `.venv/`, `build/`, `dist/`, screenshots and game logs private. For a source release, run `git archive --format=zip --prefix=atlas-ledger/ -o atlas-ledger-source.zip HEAD` after committing your changes.
+
+Build from a clean checkout when preparing a Windows package. The optional `--examples` flag is for private previews only. It can copy personal calibration readings, loot examples, tab labels and a market snapshot into the output.
 
 ## License
 
