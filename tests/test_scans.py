@@ -112,7 +112,8 @@ class StashOnlyTests(unittest.TestCase):
         for kind, reader in (("currency", "read_currency"), ("delirium", "read_delirium"),
                              ("ritual", "read_special"), ("runes", "read_special"),
                              ("essence", "read_special"), ("abyss", "read_abyss"),
-                             ("fragments", "read_fragments")):
+                             ("fragments", "read_fixed_page"), ("breach", "read_fixed_page"),
+                             ("expedition", "read_fixed_page")):
             with self.subTest(kind=kind), patch("atlas.scans.scan_tab", return_value={"kind": kind}), \
                     patch("atlas.scans." + reader, return_value={"items": []}) as read:
                 scan = self.scanner.scan_stash(b"frame")

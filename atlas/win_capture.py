@@ -31,7 +31,8 @@ _CLIENTS = {
     for platform in ("", "steam", "_steam", "epic", "_epic", "egs", "_egs")
 }
 _F8, _LEFT, _RIGHT, _LBUTTON = 0x77, 0x25, 0x27, 0x01
-FRAGMENT_BUTTON = "fragments"
+FRAGMENT_BUTTON = frozenset({"fragments"})
+CATALYST_BUTTON = frozenset({"breach"})
 _SRCCOPY = 0x00CC0020
 _CAPTUREBLT = 0x40000000
 _QUERY_LIMITED_INFORMATION = 0x1000
@@ -208,12 +209,16 @@ def _tab_click(api, token):
     x, y = cursor.x - token.left, cursor.y - token.top
     if 0 <= x <= round(880 * scale) and round(120 * scale) <= y <= round(212 * scale):
         return True
-    # The Fragments button starts at y=193 or 240 depending on the tab rows.
-    # The upper part overlaps the ordinary strip. Other tabs can have items
-    # below the strip, so the caller must confirm the new layout after settling.
-    if (round(111 * scale) <= x <= round(325 * scale)
-            and round(212 * scale) < y <= round(287 * scale)):
-        return FRAGMENT_BUTTON
+    # Inner buttons start at y=193 or 240 depending on the tab rows. Their
+    # upper part overlaps the strip. Below it, keep only the layouts whose
+    # button covers this press, then confirm the settled panel in LiveCapture.
+    if round(212 * scale) < y <= round(287 * scale):
+        candidates = frozenset()
+        if round(111 * scale) <= x <= round(325 * scale):
+            candidates |= FRAGMENT_BUTTON
+        if round(225 * scale) <= x <= round(438 * scale):
+            candidates |= CATALYST_BUTTON
+        return candidates or False
     return False
 
 
@@ -270,7 +275,7 @@ class GameWindow:
         return self._down((_F8,))
 
     def nav_down(self):
-        """Return a latched arrow/tab gesture or the inner Fragments candidate."""
+        """Return a latched arrow/tab gesture or candidate inner page layouts."""
         return self._down((_LEFT, _RIGHT, _LBUTTON))
 
     def grab(self, token, box=None):

@@ -82,9 +82,10 @@ def _rates(data):
         provider = " · ".join(str(market[k]) for k in ("provider", "title", "as_of") if k in market) or "Saved prices"
         if market.get("forgemarks_as_of"):
             provider += " · Forgemarks " + market["forgemarks_as_of"]
-        for key in ("abyss", "fragments"):
+        for key in ("abyss", "fragments", "expedition"):
             if market.get(key):
-                provider += f" · {key.capitalize()} · poe.ninja " + market[key]["as_of"]
+                label = "Fragments + Breach" if key == "fragments" and market.get("breach") else key.capitalize()
+                provider += f" · {label} · poe.ninja " + market[key]["as_of"]
         sockets = market.get("sockets")
         if sockets:
             provider += " · Socketables ≥3c/stack · poe.ninja " + sockets["as_of"]

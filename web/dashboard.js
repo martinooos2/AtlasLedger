@@ -32,10 +32,11 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
   };
   const icon=k=>'<svg class="uiIcon '+k+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
   const colors={currency:'#966b19',fragments:'#77716a',abyss:'#495d1b',ritual:'#8d246e',runes:'#516c96',essence:'#692362',
-    delirium:'#58595e',inventory:'#3e6253',standard:'#474a36',quad:'#626b23',tablets:'#575556'};
+    delirium:'#58595e',breach:'#942070',expedition:'#59651d',inventory:'#3e6253',standard:'#474a36',quad:'#626b23',tablets:'#575556'};
   const glyphs={currency:'divine',fragments:'ancient-crisis-fragment',abyss:'preserved-cranium',ritual:'omen-of-amelioration',runes:'greater-desert-rune',
-    delirium:'ancient-liquid-envy',essence:'perfect-essence-of-the-body',inventory:'wisdom',tablets:'breach-splinter'};
-  const category=i=>i.kind==='fragments'?'Fragments':db.categories?.[i.id]||'Other';
+    delirium:'ancient-liquid-envy',essence:'perfect-essence-of-the-body',breach:'flesh-catalyst',expedition:'verisium',inventory:'wisdom',tablets:'breach-splinter'};
+  const groupedTabs=['fragments','breach','expedition'];
+  const category=i=>groupedTabs.includes(i.kind)?labels[i.kind]:db.categories?.[i.id]||'Other';
   const tabColor=k=>/^#[0-9a-f]{6}$/i.test(db.tab_colors?.[k])?db.tab_colors[k]:colors[k];
   const image=id=>catalog.has(id)?'<img alt="" src="/icon/'+encodeURIComponent(id)+'">':'<span class="blank">?</span>';
   const tabIcon=k=>image(glyphs[k]);
@@ -608,7 +609,8 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
     if(['all','changed'].includes(db.preferences?.snapshot_view))scanFilter=db.preferences.snapshot_view;
     $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
     document.body.insertAdjacentHTML('beforeend','<div id="rowMenu" class="popover" hidden></div>');
-    $('#category').append(...[...new Set([...Object.values(db.categories),'Other'])].sort().map(k=>new Option(k,k)));
+    const categories=new Set([...Object.values(db.categories),...groupedTabs.map(k=>labels[k]),'Other']);
+    $('#category').append(...[...categories].sort().map(k=>new Option(k,k)));
     $('#viewTrend').hidden=$('#directionLabel').hidden=true;
     $('#showTabs').onclick=()=>changeView('tabs');
     $('#showSnapshots').onclick=()=>changeView('snapshots');

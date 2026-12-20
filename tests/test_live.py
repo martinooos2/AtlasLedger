@@ -11,7 +11,7 @@ from atlas.live import LiveCapture
 from atlas.maplog import MapLog
 from atlas.scans import LocalData
 from atlas.stash_probe import header_box
-from atlas.win_capture import CaptureError, FRAGMENT_BUTTON
+from atlas.win_capture import CaptureError, CATALYST_BUTTON, FRAGMENT_BUTTON
 from tests.test_stash_probe import strip
 
 
@@ -436,6 +436,29 @@ class LiveTests(TestCase):
         self.scanner.scan.assert_not_called()
         self.scanner.scan_stash.assert_called_once()
         self.assertEqual(self.data.read("stash/fragments", {})["method"], "Auto")
+        self.assertEqual(self.live.status()["sync"]["phase"], "done")
+
+    def test_catalysts_button_only_queues_matching_layouts(self):
+        self.live.sync({"action": "start", "targets": ["breach", "fragments"]})
+        shared = FRAGMENT_BUTTON | CATALYST_BUTTON
+        rejected = [(CATALYST_BUTTON, "fragments"), (FRAGMENT_BUTTON, "breach"), (shared, "currency")]
+        accepted = [(CATALYST_BUTTON, "breach"), (shared, "breach"), (shared, "fragments")]
+        with patch("atlas.live.scan_tab") as layout:
+            for gesture, kind in rejected:
+                layout.return_value = {"kind": kind}
+                self.tap(gesture)
+                self.assertTrue(self.live._jobs.empty())
+            self.scanner.scan_stash.side_effect = None
+            for gesture, kind in accepted:
+                layout.return_value = {"kind": kind}
+                self.scanner.scan_stash.return_value = dict(
+                    id=str(self.t), tab=dict(kind=kind, name=kind.capitalize(), items=[]))
+                self.tap(gesture)
+                self.finish()
+        self.assertEqual(self.window.boxes, [(0, 0, 668, 825)] * len(rejected + accepted))
+        self.scanner.scan.assert_not_called()
+        self.assertEqual(self.scanner.scan_stash.call_count, len(accepted))
+        self.assertEqual(self.data.read("stash/breach", {})["method"], "Auto")
         self.assertEqual(self.live.status()["sync"]["phase"], "done")
 
     def test_fragment_button_cancelled_on_departure_before_settling(self):

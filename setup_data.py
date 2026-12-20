@@ -49,7 +49,7 @@ def install_icons(manifest, local_icons=None, *, idols=False, fragments=False):
         else:
             request = urllib.request.Request(url)
             if ninja:
-                request.add_header("User-Agent", "AtlasLedger/0.15")
+                request.add_header("User-Agent", "AtlasLedger/0.16")
                 request.add_header("Accept", "image/webp")
                 request.add_header("Referer", "https://poe.ninja/")
             with urllib.request.urlopen(request, timeout=30) as source:

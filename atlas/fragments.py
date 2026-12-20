@@ -1,4 +1,4 @@
-"""Read the Fragments page, including its non-square and double-size sockets."""
+"""Read fixed sockets on the Fragments, Breach (Catalysts) and Expedition pages."""
 from time import perf_counter
 
 from .reader import Reader
@@ -21,37 +21,99 @@ ROWS = (
            (570, "simulacrum"), (660, "ravens-reflection"), (777, "kulemaks-invitation"))),
     (943, ((364, "deadly-fate"), (445, "cowardly-fate"), (526, "victorious-fate"))),
 )
+
+def _row(x, *keys):
+    return tuple((x + 90 * col, key) for col, key in enumerate(keys))
+
+
+def _catalysts(prefix=""):
+    return (
+        _row(220, *(prefix + name + "-catalyst" for name in
+                    ("flesh", "neural", "adaptive", "uul-netols", "xophs", "tuls"))),
+        _row(175, *(prefix + name + "-catalyst" for name in
+                    ("eshs", "chayulas", "carapace", "reaver", "sibilant", "skittering", "necrotic"))),
+    )
+
+
+BREACH_ROWS = (
+    (388, _row(400, "breach-splinter", "breachstone")),
+    (513, ((444, "breachlord-sac"),)),
+    *zip((665, 755), _catalysts()),
+    *zip((872, 962), _catalysts("refined-")),
+)
+EXPEDITION_ROWS = (
+    (320, _row(264, "expedition-logbook", "medveds-saga", "voranas-saga", "uhtreds-saga", "olroths-saga")),
+    (484, ((364, "shattered-triskelion"), (525, "the-triskelion-reforged"))),
+    (617, ((309, "verisium"), (399, "exceptional-verisium"), (579, "liquid-verisium"))),
+    (707, _row(309, "medveds-crest-of-the-circle", "voranas-crest-of-the-scythe",
+               "uhtreds-crest-of-the-chalice", "olroths-crest-of-the-sun")),
+    (806, _row(174, "runic-alloy", "adaptive-alloy", "protective-alloy", "expansive-alloy",
+               "swift-alloy", "cyclonic-alloy", "prismatic-alloy")),
+    (896, _row(219, "mystic-alloy", "sovereign-alloy", "celestial-alloy", "transcendent-alloy",
+               "the-runebinders-alloy", "the-runefathers-alloy")),
+    (995, _row(309, "blazing-flux", "chilling-flux", "crackling-flux", "void-flux")),
+)
 SPANS = {"shattered-triskelion": (2, 2), "breachlord-sac": (2, 2), "origin-cradle": (2, 2),
          "the-triskelion-reforged": (2, 2), "head-of-the-king": (2, 1)}
-SQUARES = tuple((x, y) for y, row in ROWS for x, key in row if key not in SPANS)
+LAYOUTS = {"fragments": ROWS, "breach": BREACH_ROWS, "expedition": EXPEDITION_ROWS}
+SQUARES = {kind: tuple((x, y) for y, row in layout for x, key in row if key not in SPANS)
+           for kind, layout in LAYOUTS.items()}
 
 
-def _offset(panel):
+def _offset(panel, kind):
     gray = cv2.cvtColor(panel, cv2.COLOR_BGR2GRAY)
-    for offset in (0, -47):
-        hits = sum(_rim(gray, x, y + offset, 36) for x, y in SQUARES)
-        if hits >= .85 * len(SQUARES):
-            return offset
-    raise ValueError("The Fragments page is not fully visible.")
+    centers = SQUARES[kind]
+    # A full row of bright catalysts can mimic a few displaced rims.
+    # Compare both shifts and break ties with the bottom stash border.
+    edge = gray[:, 25:850].mean(axis=1)
+    hits, _, offset = max((sum(_rim(gray, x, y + dy, 36) for x, y in centers),
+                           np.ptp(edge[1053 + dy:1065 + dy]), dy) for dy in (0, -47))
+    if hits >= .85 * len(centers):
+        return offset
+    raise ValueError(f"The {kind.capitalize()} page is not fully visible.")
 
 
-def _stack(engine, cell, height, expected):
+def _thin_one(engine, corner):
+    """Verify a faint single 1 after scaling, without accepting a missing digit."""
+    candidate, seen, score = engine._read_stack(corner, retry=True, scored=True)
+    if not seen or candidate != 1 or score < .74:
+        return False
+    glyph = corner[6:22, :28]
+    ink = (np.ptp(glyph, axis=2) < 42) & (glyph.min(axis=2) > 115)
+    columns = ink.sum(axis=0)
+    # Two adjacent tall strokes, a short serif at the upper left and no
+    # second digit. A clipped multi-digit count must remain unverified.
+    return (any(columns[x:x+2].min() >= 12 and ink[:6, x-3:x].sum() >= 3 for x in range(9, 13))
+            and columns[15:].max() <= 2 and columns[15:].sum() <= 8)
+
+
+def _stack(engine, cell, height):
     if height < _MIN_COUNTER_HEIGHT:
         return None
     # Even on the large icons, counters occupy the upper-left 1x1 area.
     corner = cell[:70, :70]
     count = _counter(engine, corner)
     scaled = height < _REFERENCE
-    if not scaled and (not expected.endswith("-splinter") or not count or count >= 1000):
+    if not scaled and not count:
+        if height > _REFERENCE and _thin_one(engine, corner):
+            return 1
         return count
-    # Thin strokes can fade when scaled. On native splinter stacks, bright
+    if not scaled and count >= 1000:
+        # A bright edge can join a fourth digit or add a spurious fifth.
+        # Verify the full reading with the bottom edge of the text masked.
+        top = corner.copy()
+        top[19:] = 0
+        top[(np.ptp(top, axis=2) >= 24) | (top.min(axis=2) <= 165)] = 0
+        check = _counter(engine, top)
+        return count if check is None or check == count else None
+    # Thin strokes can fade when scaled. On native stacks, bright
     # art can join the final digit. Isolate neutral ink above the baseline
     # and require two agreeing readings before extending a short count.
     neutral = np.ptp(corner, axis=2) < (40 if scaled else 24)
     neutral[22:] = False
     light = corner.min(axis=2)
     checks = []
-    for threshold in ((128, 145) if scaled else (175, 185)):
+    for threshold in ((120, 135) if scaled else (165, 175)):
         mask = neutral & (light > threshold)
         high = np.zeros_like(corner)
         if scaled:
@@ -61,15 +123,17 @@ def _stack(engine, cell, height, expected):
         checks.append(_counter(engine, high))
     if checks[0] and checks[0] == checks[1]:
         return checks[0] if count is None or str(checks[0]).startswith(str(count)) else None
+    if scaled and count is None and all(v in (1, None) for v in checks) and _thin_one(engine, corner):
+        return 1
     if any(value and value != count for value in checks):
         return None
     return count
 
 
-def read_fragments(reader: Reader, raw: bytes | Image.Image) -> dict:
+def read_fixed_page(reader: Reader, raw: bytes | Image.Image, kind: str) -> dict:
     start = perf_counter()
     w, h, panel = _image(raw)
-    offset = _offset(panel)
+    offset = _offset(panel, kind)
     scale = h / _REFERENCE
 
     def rect(x, y, width, height):
@@ -80,7 +144,7 @@ def read_fragments(reader: Reader, raw: bytes | Image.Image) -> dict:
     items = []
     with reader._lock:
         engine = reader._reader
-        for row, (base, slots) in enumerate(ROWS):
+        for row, (base, slots) in enumerate(LAYOUTS[kind]):
             for col, (x, expected) in enumerate(slots):
                 cols, rows = SPANS.get(expected, (1, 1))
                 left, top = x - 35 * cols, base + offset - 35 * rows
@@ -93,7 +157,7 @@ def read_fragments(reader: Reader, raw: bytes | Image.Image) -> dict:
                 item, score = engine._match_cell(art, linear=True)
                 if not item or item.id != expected or not .90 <= score <= 1.0:
                     item = None
-                count = _stack(engine, cell, h, expected)
+                count = _stack(engine, cell, h)
                 stack = dict(row=row, col=col, id=item.id if item else None,
                              name=item.name if item else "Unknown", quantity=count,
                              confidence=round(float(score), 4) if item else None,
@@ -104,3 +168,7 @@ def read_fragments(reader: Reader, raw: bytes | Image.Image) -> dict:
                 items.append(stack)
     return dict(width=w, height=h, elapsed_ms=round((perf_counter() - start)*1000, 2),
                 validated=h == _REFERENCE, rect=rect(20, 212 + offset, 848, 848), items=items)
+
+
+def read_fragments(reader: Reader, raw: bytes | Image.Image) -> dict:
+    return read_fixed_page(reader, raw, "fragments")

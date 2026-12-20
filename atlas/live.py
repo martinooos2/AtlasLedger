@@ -11,7 +11,7 @@ from .panels import SYNC_TABS
 from .stash_probe import header_box, is_open
 from .stash_watch import StashWatch, grid_box, thumbnail, unloaded
 from .tabs import scan_tab
-from .win_capture import CaptureError, FRAGMENT_BUTTON, GameWindow
+from .win_capture import CaptureError, GameWindow
 
 
 _SWITCH_DELAY = 0.30
@@ -281,7 +281,7 @@ class LiveCapture:
             frame.paste(left, (0, 0))
         # A click in this area can also be a withdrawal on another tab. Check
         # geometry on the same captured panel before starting any item OCR.
-        if method == "Auto" and nav == FRAGMENT_BUTTON and scan_tab(frame)["kind"] != "fragments":
+        if method == "Auto" and isinstance(nav, frozenset) and scan_tab(frame)["kind"] not in nav:
             frame.close()
             return
         self._queue(frame, method, generation)

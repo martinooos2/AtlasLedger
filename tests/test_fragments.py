@@ -1,4 +1,4 @@
-"""Verify fixed fragment sockets, counter safeguards and separate tab balances."""
+"""Verify fixed stash sockets, counter safeguards and separate tab balances."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
@@ -8,12 +8,14 @@ from unittest.mock import Mock, patch
 
 from PIL import Image, ImageDraw
 
-from atlas.fragments import ROWS, SPANS, read_fragments
+from atlas.fragments import LAYOUTS, ROWS, SPANS, read_fixed_page, read_fragments
 from atlas.ledger import preview
 from atlas.reader import Reader
 from atlas.scans import LocalData
 from atlas.snapshots import Snapshots
-from atlas.socket_prices import FRAGMENT_ITEMS, LEAGUE, market_data, parse_fragments, refresh_fragments
+from atlas.socket_prices import (BREACH_ITEMS, EXPEDITION_ITEMS, FRAGMENT_AND_BREACH, FRAGMENT_ITEMS,
+                                 LEAGUE, market_data, parse_expedition, parse_fragments,
+                                 refresh_expedition, refresh_fragments)
 from atlas.tabs import scan_tab
 from atlas.wealth import _comparison, _panels, _rates
 
@@ -25,12 +27,12 @@ CALL = "call-of-the-shadows"
 INVITATION = "kulemaks-invitation"
 
 
-def frame(offset=0):
+def frame(offset=0, layout=ROWS):
     image = Image.new("RGB", (1920, 1440))
     draw = ImageDraw.Draw(image)
     draw.rectangle((302, 80, 584, 109), fill=(210, 185, 120))
     draw.rectangle((22, 1057 + offset, 861, 1059 + offset), fill="white")
-    for base, row in ROWS:
+    for base, row in layout:
         for x, key in row:
             y = base + offset
             cols, rows = SPANS.get(key, (1, 1))
@@ -64,9 +66,10 @@ class FragmentReaderTests(unittest.TestCase):
 
     def test_dim_slots_and_shifted_layouts(self):
         for shift in (-47, 0):
-            image = frame(shift)
-            self.assertEqual(scan_tab(image)["kind"], "fragments")
-            self.assertEqual(read_fragments(self.reader, image)["items"], [])
+            for kind, layout in LAYOUTS.items():
+                image = frame(shift, layout)
+                self.assertEqual(scan_tab(image)["kind"], kind)
+                self.assertEqual(read_fixed_page(self.reader, image, kind)["items"], [])
         self.engine._match_cell.assert_not_called()
         self.engine._read_stack.assert_not_called()
 
@@ -75,6 +78,43 @@ class FragmentReaderTests(unittest.TestCase):
         ImageDraw.Draw(image).rectangle((0, 752, 850, 885), fill="black")
         with self.assertRaises(ValueError):
             read_fragments(self.reader, image)
+
+    def test_inner_buttons_alone_cannot_replace_the_catalyst_page(self):
+        image = frame(layout=LAYOUTS["breach"])
+        ImageDraw.Draw(image).rectangle((110, 600, 800, 1015), fill="black")
+        self.assertNotEqual(scan_tab(image)["kind"], "breach")
+        with self.assertRaises(ValueError):
+            read_fixed_page(self.reader, image, "breach")
+
+    @unittest.skipUnless((ROOT / "data/supplement/ravens-reflection.webp").is_file()
+                         and (ROOT / "data/cache/catalog.json").is_file(), "Local icons unavailable")
+    def test_breach_and_expedition_with_full_and_partially_filled_rows(self):
+        reader = Reader(ROOT)
+        examples = {
+            "breach": [0, 0, 0, 17, 8, 7, 6, 11, 6, 6, 5, 30, 0, 4, 12, 20,
+                       2, 0, 7, 5, 1, 0, 4, 2, 2, 0, 2, 0, 0],
+            "expedition": [0]*7 + [303, 13, 0, 9, 8, 3, 0] + [0]*13 + [1, 4, 2, 2],
+        }
+        for kind, counts in examples.items():
+            layout = LAYOUTS[kind]
+            slots = [(x, y, key) for y, row in layout for x, key in row]
+            self.assertEqual(len(slots), len(counts))
+            for shift in (0, -47):
+                with self.subTest(kind=kind, shift=shift):
+                    image = frame(shift, layout)
+                    expected = {}
+                    for (x, y, key), count in zip(slots, counts):
+                        if shift:
+                            count = 1234
+                        if count:
+                            expected[key] = count
+                            add_stack(image, x, y+shift, key, reader._catalog.get(key).icon_path, count)
+                    self.assertEqual(scan_tab(image)["kind"], kind)
+                    items = read_fixed_page(reader, image, kind)["items"]
+                    self.assertEqual(len(items), len(expected))
+                    self.assertEqual({i["id"]: i["quantity"] for i in items if not i["pending"]}, expected)
+                    self.assertEqual(sum(expected.values()), len(slots)*1234 if shift else
+                                     {"breach": 157, "expedition": 345}[kind])
 
     def test_wrong_icon_or_missing_counter_left_for_review(self):
         image = frame()
@@ -99,6 +139,17 @@ class FragmentReaderTests(unittest.TestCase):
             with patch("atlas.fragments._counter", side_effect=counts):
                 item, = read_fragments(self.reader, image.resize((1600, 1200)))["items"]
                 self.assertEqual(item["quantity"], expected)
+
+    def test_faint_one_requires_shape_and_no_trailing_digit(self):
+        from atlas.fragments import _thin_one
+        import numpy as np
+        tile = np.zeros((70, 70, 3), np.uint8)
+        self.engine._read_stack.return_value = (1, True, .77)
+        self.assertFalse(_thin_one(self.engine, tile))
+        tile[8:21, 10:12] = tile[9:11, 8:10] = 180
+        self.assertTrue(_thin_one(self.engine, tile))
+        tile[8:21, 20:22] = 180
+        self.assertFalse(_thin_one(self.engine, tile))
 
     @unittest.skipUnless((ROOT / "data/supplement/ravens-reflection.webp").is_file()
                          and (ROOT / "data/cache/catalog.json").is_file(), "Local fragment icons unavailable")
@@ -159,6 +210,46 @@ class FragmentMarketTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parse_fragments(self.feeds, FRAGMENT_ITEMS)
 
+    def test_upgrade_combined_cache_and_reject_missing_catalysts(self):
+        self.assertEqual(len(BREACH_ITEMS), 29)
+        self.assertEqual(len(FRAGMENT_AND_BREACH), 46)
+        with self.assertRaises(ValueError):
+            parse_fragments(self.feeds, FRAGMENT_AND_BREACH)
+        self.feeds["Breach"] = sheet((BREACH, "Breach", .005), ("flesh-catalyst", "Breach", .01),
+                                      ("refined-flesh-catalyst", "Breach", .02))
+        with patch("atlas.socket_prices._get", side_effect=self.feeds.__getitem__) as fetch:
+            market = refresh_fragments(self.data, FRAGMENT_AND_BREACH)
+            self.assertEqual(market["fragments"]["count"], 4)
+            self.assertEqual(market["breach"]["count"], 3)
+            self.assertEqual(market["rates"]["refined-flesh-catalyst"], .02)
+            self.assertEqual(_rates(self.data)[0]["flesh-catalyst"], .01)
+            refresh_fragments(self.data, FRAGMENT_AND_BREACH)
+            self.assertEqual(fetch.call_count, 2)
+
+    def test_expedition_filters_unrelated_items_and_reuses_latest_triskelion_price(self):
+        tri = "shattered-triskelion"
+        self.assertEqual(len(EXPEDITION_ITEMS), 31)
+        sheets = {"Verisium": sheet(("verisium", "Verisium", .0001), ("runic-alloy", "Verisium", .01)),
+                  "Expedition": sheet(("blazing-flux", "Expedition", .05), ("perfect-flux", "Expedition", 5)),
+                  "Fragments": sheet((tri, "Fragments", 4))}
+        quotes = parse_expedition(sheets, [*EXPEDITION_ITEMS, "perfect-flux"])
+        self.assertEqual(quotes["rates"], {"verisium": .0001, "blazing-flux": .05, "runic-alloy": .01, tri: 4})
+        with patch("atlas.socket_prices._get", side_effect=sheets.__getitem__) as fetch:
+            market = refresh_expedition(self.data, EXPEDITION_ITEMS)
+            self.assertEqual(market["expedition"]["count"], 4)
+            refresh_expedition(self.data, EXPEDITION_ITEMS)
+            self.assertEqual(fetch.call_count, 3)
+            self.quotes["rates"][tri] = 8
+            self.quotes["as_of"] = "2099-01-01T00:00:00Z"
+            self.data.put("fragment_prices", self.quotes)
+            self.assertEqual(_rates(self.data)[0][tri], 8)
+            quotes["as_of"] = "2020-01-01T00:00:00Z"
+            self.data.put("expedition_prices", quotes)
+            sheets["Verisium"]["lines"].clear()
+            with self.assertRaisesRegex(ValueError, "unchanged"):
+                refresh_expedition(self.data, EXPEDITION_ITEMS)
+            self.assertEqual(self.data.read("expedition_prices", {}), quotes)
+
     def test_newest_shared_quote_manual_override_and_opt_out(self):
         for stamp, value in (("2020-01-01T00:00:00Z", 2), ("2099-01-01T00:00:00Z", 3)):
             self.data.put("abyss_prices", dict(league=LEAGUE, as_of=stamp, chaos_per_divine=25,
@@ -181,6 +272,25 @@ class FragmentMarketTests(unittest.TestCase):
             self.assertEqual(self.data.read("fragment_prices", None), self.quotes)
             self.feeds["Breach"] = sheet((BREACH, "Breach", .002))
             self.assertEqual(refresh_fragments(self.data, FRAGMENT_ITEMS)["rates"][BREACH], .002)
+
+    def test_independent_breach_and_expedition_balances_do_not_enter_map_loot(self):
+        self.data.put("prices", {"flesh-catalyst": .02, "verisium": .001})
+        for n, (kind, key, quantity) in enumerate((
+                ("breach", "flesh-catalyst", 17), ("expedition", "verisium", 303),
+                ("breach", "flesh-catalyst", 17), ("expedition", "verisium", 305))):
+            stack = dict(id=key, name=key, quantity=quantity)
+            self.data.append(dict(id=str(n), when=f"2026-01-01T00:00:0{n}Z", method="F8",
+                                  tab=dict(kind=kind, name=kind.capitalize(), items=[stack])))
+            if n == 1:
+                baseline = dict(id="two", name="Run", started_at="2026-01-01T00:00:01Z",
+                                panels=_panels(self.data.read("scans", [])))
+        current = _panels(self.data.read("scans", []))
+        self.assertEqual(self.data.read("stash/breach", {})["scan_id"], "2")
+        self.assertEqual(self.data.read("stash/expedition", {})["scan_id"], "3")
+        self.assertEqual(Snapshots(self.data).state()["snapshots"], [])
+        comparison = _comparison(self.data, baseline, current)
+        self.assertAlmostEqual(comparison["after_div"], .645)
+        self.assertAlmostEqual(comparison["change_div"], .002)
 
     def test_repeat_and_empty_scans_update_only_the_fragment_balance(self):
         def capture(n, kind, amount):

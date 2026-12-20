@@ -169,7 +169,10 @@ class GameWindowTests(unittest.TestCase):
                      (661, 140, False), (200, 125, True), (660, 159, True),
                      # Inner Fragments button in a one- or two-row stash.
                      (100, 160, wc.FRAGMENT_BUTTON), (163, 197, wc.FRAGMENT_BUTTON),
-                     (260, 197, False), (163, 216, False))
+                     # Left of Catalysts overlaps Fragments. Right of it is Wombgifts.
+                     (200, 197, wc.FRAGMENT_BUTTON | wc.CATALYST_BUTTON),
+                     (260, 160, wc.CATALYST_BUTTON), (320, 197, wc.CATALYST_BUTTON),
+                     (338, 197, False), (163, 216, False), (260, 216, False))
         for x, y, valid in positions:
             held = False
             self.assertFalse(self.game.nav_down())

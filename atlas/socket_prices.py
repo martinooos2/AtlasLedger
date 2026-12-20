@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 from http.client import HTTPException
 
 from .abyss import _ROWS as _ABYSS_ROWS
-from .fragments import ROWS as _FRAGMENT_ROWS
+from .fragments import BREACH_ROWS, EXPEDITION_ROWS, ROWS as _FRAGMENT_ROWS
 
 
 LEAGUE = "Conquerors of Wraeclast"
@@ -23,6 +23,15 @@ ABYSS_ITEMS = {key: ("Ritual" if key.startswith("omen-") else
 FRAGMENT_GROUPS = ("Fragments", "Breach")
 FRAGMENT_ITEMS = {key: "Breach" if key in {"breach-splinter", "breachstone"} else "Fragments"
                   for _, slots in _FRAGMENT_ROWS for _, key in slots}
+BREACH_ITEMS = {key: "Fragments" if key == "breachlord-sac" else "Breach"
+                for _, slots in BREACH_ROWS for _, key in slots}
+# A single pair of requests covers both pages, including their shared slots.
+FRAGMENT_AND_BREACH = FRAGMENT_ITEMS | BREACH_ITEMS
+CATALYST_IDS = BREACH_ITEMS.keys() - FRAGMENT_ITEMS.keys()
+EXPEDITION_GROUPS = ("Expedition", "Verisium", "Fragments")
+EXPEDITION_ITEMS = {key: ("Fragments" if key in FRAGMENT_ITEMS else
+                          "Expedition" if key == "expedition-logbook" or key.endswith(("-saga", "-flux"))
+                          else "Verisium") for _, slots in EXPEDITION_ROWS for _, key in slots}
 # Some items in the Fragments feed retain their original mechanic's category.
 _CATEGORIES = {"call-of-the-shadows": "Ritual", "simulacrum": "Delirium",
                "simulacrum-splinter": "Delirium"}
@@ -41,7 +50,7 @@ def _positive(value):
 def _get(group):
     endpoint = JEWELS if group == "UniqueJewels" else ENDPOINT
     url = f"{endpoint}?league={quote(LEAGUE)}&type={group}"
-    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.15"})
+    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.16"})
     with urlopen(req, timeout=12) as res:
         body = res.read(_LIMIT + 1)
     if len(body) > _LIMIT:
@@ -141,7 +150,14 @@ def parse_abyss(sheets, catalog):
 
 
 def parse_fragments(sheets, catalog):
-    return _stash_quotes(sheets, catalog, FRAGMENT_GROUPS, FRAGMENT_ITEMS)
+    cache = _stash_quotes(sheets, catalog, FRAGMENT_GROUPS, FRAGMENT_AND_BREACH)
+    if not CATALYST_IDS.isdisjoint(catalog) and CATALYST_IDS.isdisjoint(cache["rates"]):
+        raise ValueError("Missing Breach catalyst prices.")
+    return cache
+
+
+def parse_expedition(sheets, catalog):
+    return _stash_quotes(sheets, catalog, EXPEDITION_GROUPS, EXPEDITION_ITEMS)
 
 
 def market_data(data):
@@ -151,7 +167,8 @@ def market_data(data):
         return market
     newest = {}
     for key, file, eligible in (("sockets", "socket_prices", None), ("abyss", "abyss_prices", ABYSS_ITEMS),
-                                ("fragments", "fragment_prices", FRAGMENT_ITEMS)):
+                                ("fragments", "fragment_prices", FRAGMENT_AND_BREACH),
+                                ("expedition", "expedition_prices", EXPEDITION_ITEMS)):
         cache = data.read(file, None)
         if not cache or cache.get("league") != LEAGUE:
             continue
@@ -160,13 +177,18 @@ def market_data(data):
         market["rates"].setdefault("chaos", 1 / cache["chaos_per_divine"])
         if eligible is not None:
             rates = {k: v for k, v in cache["rates"].items() if k in eligible and _positive(v)}
-            # Kulemak's Invitation is in both layouts. The freshest verified
-            # quote applies to every actual stack, regardless of tab order.
+            # Invitations and Triskelions can appear on multiple pages.
+            # Apply the newest quote to each stack regardless of tab order.
             for item, rate in rates.items():
                 if cache["as_of"] >= newest.get(item, ""):
                     market["rates"][item] = rate
                     newest[item] = cache["as_of"]
-            market[key] = dict(as_of=cache["as_of"], count=len(rates))
+            if key == "fragments":
+                market[key] = dict(as_of=cache["as_of"], count=len(rates.keys() & FRAGMENT_ITEMS.keys()))
+                if not CATALYST_IDS.isdisjoint(rates):
+                    market["breach"] = dict(as_of=cache["as_of"], count=len(rates.keys() & BREACH_ITEMS.keys()))
+            else:
+                market[key] = dict(as_of=cache["as_of"], count=len(rates))
         else:
             market[key] = cache
     return market
@@ -180,6 +202,10 @@ def refresh_fragments(data, catalog):
     return _refresh_stash(data, catalog, "fragment_prices", FRAGMENT_GROUPS, parse_fragments)
 
 
+def refresh_expedition(data, catalog):
+    return _refresh_stash(data, catalog, "expedition_prices", EXPEDITION_GROUPS, parse_expedition)
+
+
 def _refresh_stash(data, catalog, file, groups, parse):
     """Only replace the tab's cache once every required feed has been verified."""
     if not _refreshing.acquire(blocking=False):
@@ -189,7 +215,10 @@ def _refresh_stash(data, catalog, file, groups, parse):
         if base and base.get("title") != LEAGUE:
             raise ValueError("This price feed is for " + LEAGUE + " only.")
         previous = data.read(file, {})
-        if previous.get("league") == LEAGUE and previous.get("rates"):
+        # A pre-Catalysts cache can be upgraded immediately.
+        old_cache = (file == "fragment_prices" and not CATALYST_IDS.isdisjoint(catalog)
+                     and CATALYST_IDS.isdisjoint(previous.get("rates", {})))
+        if previous.get("league") == LEAGUE and previous.get("rates") and not old_cache:
             last = datetime.fromisoformat(previous["as_of"])
             if 0 <= (datetime.now(timezone.utc) - last).total_seconds() < 600:
                 return market_data(data)

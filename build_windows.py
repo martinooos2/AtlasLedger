@@ -16,7 +16,7 @@ BUILD = ROOT / "build" / "portable"
 NAME = "Atlas Ledger"
 EXAMPLES = ("calibration", "loot_test", "grotto_test", "fortress_test",
             "mire_test", "crop_test", "market", "tabs")
-GUIDE = """Atlas Ledger 0.15   |   Windows
+GUIDE = """Atlas Ledger 0.16   |   Windows
 
 Open and exit
 
@@ -34,8 +34,8 @@ Updating an existing installation
 
 Use Exit in each running copy. Extract the release into a new folder.
 Copy your old local folder into it, keeping the new market.json,
-socket_prices.json, abyss_prices.json and fragment_prices.json. Your own prices
-are saved in prices.json.
+socket_prices.json, abyss_prices.json, fragment_prices.json and
+expedition_prices.json. Your own prices are saved in prices.json.
 Keep the original folder as a backup. Run only one copy at a time.
 
 Set up your stash
@@ -49,8 +49,8 @@ Set up your stash
 3. Done syncing means every chosen layout was read. The setup checklist
    pauses inventory tracking and restores Auto-scan when finished.
 4. Stash > Scan log lists each capture. Currency, Fragments, Abyss, Delirium,
-   Ritual, Runes and Essences support selected item values. Standard, Quad
-   and Tablets show layout estimates only.
+   Ritual, Runes, Essences, Breach and Expedition support item values.
+   Standard, Quad and Tablets show layout estimates only.
 
 Stash > Tabs
 
@@ -66,9 +66,15 @@ you can copy or download. Nothing is posted to the game.
 
 Choose Fragments in Sync, then open the Fragments page inside your fragment
 tab. F8 scans just the visible stash. Stash > Tabs > Fragments shows its
-subtotal. Use Stash > … > Refresh fragment prices to update poe.ninja
-quotes for splinters and boss fragments. The Tablets and Trials pages are
+subtotal. Use Stash > … > Refresh Fragments + Breach prices to update
+poe.ninja quotes for both tabs. The Tablets and Trials pages are
 separate. Refresh both tabs after transferring a stack between them.
+
+Add Breach and Expedition to your Sync checklist. Open Breach > Catalysts
+for regular and refined catalysts and the three slots above them. Wombgifts
+are excluded. Open Expedition to scan Verisium, alloys, crests, Fluxes,
+Sagas, Triskelions and the logbook slot. Use Stash > … > Refresh Expedition
+prices to check league prices. You can price unquoted Sagas manually.
 
 Open the Abyss tab in game and press F8 for a stash-only scan. If you have
 a saved Sync checklist, select Abyss there to include it. Choose Abyss

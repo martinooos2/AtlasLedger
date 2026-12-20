@@ -4,7 +4,7 @@ Atlas Ledger is a local Path of Exile 2 stash and farming tracker for Windows. I
 
 [Build from source](#development) · [Package the Windows app](#portable-windows-build) · [Source layout](#source-layout) · [License](#license)
 
-Version 0.15 adds recognition and pricing for the Fragments page of the Fragment stash tab. The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
+Version 0.16 adds the Breach Catalysts page and the Expedition stash tab. Both support Sync, F8, imported screenshots, price refreshes and Farming comparisons. The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
 
 ## Start here
 
@@ -15,7 +15,7 @@ Version 0.15 adds recognition and pricing for the Fragments page of the Fragment
 
 ### Update a portable installation
 
-Choose **Exit** in each running copy. Each folder has its own history. Extract the new release into a fresh folder and copy the old `local` folder into it, keeping the new `market.json`, `socket_prices.json`, `abyss_prices.json` and `fragment_prices.json` if prompted. Your custom prices live in `prices.json`. Keep the old folder as a backup and run only one copy. Check **Stash → Snapshots → Map loot** after startup.
+Choose **Exit** in each running copy. Each folder has its own history. Extract the new release into a fresh folder and copy the old `local` folder into it, keeping the new `market.json`, `socket_prices.json`, `abyss_prices.json`, `fragment_prices.json` and `expedition_prices.json` if prompted. Your custom prices live in `prices.json`. Keep the old folder as a backup and run only one copy. Check **Stash → Snapshots → Map loot** after startup.
 
 ### Scan while playing
 
@@ -54,6 +54,8 @@ The tracker keeps one balance per recognized layout and cannot distinguish two t
 | Character inventory | 12 × 5 grid, icon matches and stack counts |
 | Currency | Fixed slots and some flexible slots. Flexible rows can show a count while the name awaits review. These rows have no value until confirmed |
 | Fragments | 20 fixed slots, including splinters, boss fragments and larger items. Select the Fragments page in game. Trials are unsupported |
+| Breach | The Catalysts page has 13 regular and 13 refined catalysts plus three fragment slots. Wombgifts are excluded |
+| Expedition | 31 slots for a logbook, four Sagas, two Triskelions, three types of Verisium, four crests, 13 alloys and four Fluxes |
 | Abyss | 21 fixed slots covering bones, Kulemak's Invitation and eight omens. Empty sockets with dim icons are skipped |
 | Delirium | Liquid stacks, including Ancient variants, and the Simulacrum Splinter slot. Temporary crafting slots are skipped |
 | Ritual | Omen stacks. Equipment sockets excluded |
@@ -110,9 +112,15 @@ The app totals each item across the tracked inventory and stash before comparing
 
 In the hideout, open your Fragment tab and click the **Fragments** page. An existing Sync checklist keeps its selections, so tick **Fragments** once to include it. You can also press **F8** with that page visible. Click **Stash → Tabs → Fragments** for the subtotal. Use **Edit synced tabs** to give it the same label as in game. **Farming** compares two Fragments readings. The Tablets and Trials pages never replace your Fragments balance.
 
-Choose **Stash → … → Refresh fragment prices** to update the [poe.ninja Fragments](https://poe.ninja/poe2/economy/conquerorsofwraeclast/fragments) and Breach exchange quotes. The app requests public rates without sending your scans. It caches prices for ten minutes and keeps saved quotes if a feed fails. Turn on **Use saved prices** to apply them. Manual prices take precedence. The socketable threshold does not apply to fragments.
+Choose **Stash → … → Refresh Fragments + Breach prices** to update the [poe.ninja Fragments](https://poe.ninja/poe2/economy/conquerorsofwraeclast/fragments) and Breach exchange quotes. The app requests public rates without sending your scans. It caches prices for ten minutes and keeps saved quotes if a feed fails. Turn on **Use saved prices** to apply them. Manual prices take precedence. The socketable threshold applies only to socketables.
 
 The same item can occupy separate stacks in different tabs. Rescan both locations after transfers. Kulemak's Invitation uses the newest verified quote from either the Abyss or Fragments refresh. An existing wealth session only compares tabs scanned before its start.
+
+### Breach and Expedition
+
+Tick **Breach** and **Expedition** in **Stash → Sync** to add them to an existing checklist. In the hideout, open **Breach → Catalysts**, pause for the scan, then open **Expedition**. You can also press **F8** on either tab. View each subtotal in **Stash → Tabs**. Dark placeholder icons count as empty. A conflicting icon or uncertain quantity goes to review.
+
+**Refresh Fragments + Breach prices** covers catalysts, Breach Splinters, Breachstones and Breachlord Sac. **Refresh Expedition prices** checks the [Expedition](https://poe.ninja/poe2/economy/conquerorsofwraeclast/expedition), [Verisium](https://poe.ninja/poe2/economy/conquerorsofwraeclast/verisium) and Fragments feeds. Shared Triskelions use the most recent verified price. A Saga without a league quote remains unpriced until a quote appears or you click its price and enter a manual value in Divines. The app uses the saved Chaos conversion for amounts below one Divine.
 
 ### Abyss
 
@@ -163,7 +171,7 @@ The inventory reader uses an extra colour check on Delirium liquids. It keeps an
 | `local/map_history.json`, `local/idle.json` | Area timings and observed pause intervals |
 | `local/inventory_history.json` | Compact item and position records as older inventories rotate out of scans.json. Excludes icon signatures and stash contents |
 | `local/inventory.json` | Latest inventory reading, including scan ID, time and stacks |
-| `local/stash/<kind>.json` | Latest usable snapshot per layout. Filenames use currency, fragments, abyss, delirium, ritual, runes, essence, standard, quad or tablets. A layout-only reading may have no item list |
+| `local/stash/<kind>.json` | Latest usable snapshot per layout. Filenames use currency, fragments, breach, expedition, abyss, delirium, ritual, runes, essence, standard, quad or tablets. A layout-only reading may have no item list |
 | `local/tabs.json`, `local/tab_colors.json` | Local labels and colors from Edit synced tabs |
 | `local/snapshots.json` | Pinned, named, edited and merged snapshots, plus deletion markers. Saved snapshots can outlast the rolling scan history |
 | `local/sync.json` | Supported layouts selected for the last sync |
@@ -173,6 +181,7 @@ The inventory reader uses an extra colour check on Delirium liquids. It keeps an
 | `local/prices.json`, `local/preferences.json` | Unit price overrides and saved-price preference |
 | `local/market.json` | Optional private rate snapshot with provider, timestamp, source links and rates by catalogue ID |
 | `local/fragment_prices.json` | Last verified Fragments and Breach prices in Divines from poe.ninja |
+| `local/expedition_prices.json` | Last verified Expedition tab prices in Divines from poe.ninja |
 | `local/abyss_prices.json` | Last verified Abyss prices in Divines from poe.ninja |
 | `local/socket_prices.json` | Optional dated poe.ninja quotes and minimum qualifying stack sizes |
 | `local/calibration.json` | Optional test results. Kept apart from personal scans |

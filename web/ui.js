@@ -6,7 +6,7 @@ const num = (x, decimals=4) => x == null ? '—' : x.toLocaleString('en-US',{max
 const date = s => new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const amount = x => num(x) + ' <small>div</small>';
 const signed = n => (n>0?'+':'')+num(n);
-const labels = {inventory:'Inventory',currency:'Currency',fragments:'Fragments',abyss:'Abyss',delirium:'Delirium',ritual:'Ritual',runes:'Runes',essence:'Essence',tablets:'Tablets',quad:'Quad',standard:'Standard'};
+const labels = {inventory:'Inventory',currency:'Currency',fragments:'Fragments',abyss:'Abyss',delirium:'Delirium',ritual:'Ritual',runes:'Runes',essence:'Essence',breach:'Breach',expedition:'Expedition',tablets:'Tablets',quad:'Quad',standard:'Standard'};
 const token = $('meta[name=atlas]').content;
 let db, prices, catalog, selected = new Set(), toastTimeout;
 let pair = [null,null], excluded=new Set(), saving=false, saved=false, busy=0, previewSeq=0, timer, startTime, importBusy=false;
@@ -41,7 +41,10 @@ function marketLabel() {
   if (!db.market) return 'Manual';
   const stamp = time => time?.replace('T',' ').replace(/(:00)?Z$/,' UTC');
   const {provider,title,as_of,forgemarks_as_of:forge,sockets}=db.market;
-  const tabs=['abyss','fragments'].filter(k=>db.market[k]).map(k=>labels[k]+' · poe.ninja · '+stamp(db.market[k].as_of));
+  const tabs=['abyss','fragments','expedition'].filter(k=>db.market[k]).map(k=>{
+    const name=k==='fragments'&&db.market.breach?'Fragments + Breach':labels[k];
+    return name+' · poe.ninja · '+stamp(db.market[k].as_of);
+  });
   const jewel=sockets?.heart&&'Heart of the Well est. '+num(sockets.heart.chaos,2)+'c · '+stamp(sockets.heart.as_of);
   if(sockets && provider===sockets.provider && as_of===sockets.as_of && !forge)
     return [provider,title||sockets.league,stamp(as_of),'Sockets ≥3c per stack',jewel,...tabs].filter(Boolean).join(' · ');
@@ -49,10 +52,10 @@ function marketLabel() {
   return [provider,title||sockets?.league,stamp(as_of),forge&&'Forgemarks '+stamp(forge),socketLabel,jewel,...tabs].filter(Boolean).join(' · ');
 }
 function setRefreshing(disabled) {
-  for(const button of $$('#refresh,#refreshSockets,#refreshAbyss,#refreshFragments'))button.disabled=disabled;
+  for(const button of $$('#refresh,#refreshSockets,#refreshAbyss,#refreshFragments,#refreshExpedition'))button.disabled=disabled;
 }
 async function refreshPrices(button,key,endpoint) {
-  const label=button.textContent, name=labels[key]||'socket and jewel';
+  const label=button.textContent, name=key==='fragments'?'Fragments + Breach':labels[key]||'socket and jewel';
   setRefreshing(true);
   button.textContent='Refreshing prices…';
   notify('Checking '+name+' prices from poe.ninja…');
@@ -67,7 +70,9 @@ async function refreshPrices(button,key,endpoint) {
     if(current()==='history') {refreshWealth(); refreshActivity();}
     const hint=market?'':' Turn on Use saved prices to apply them.';
     if(key!=='sockets') {
-      notify(num(updated[key].count)+' '+name+' prices · '+date(updated[key].as_of)+hint);
+      const groups=key==='fragments'&&updated.breach?['fragments','breach']:[key];
+      const counts=groups.map(k=>labels[k]+' '+num(updated[k].count)).join(' · ');
+      notify('Prices · '+counts+' · '+date(updated[key].as_of)+hint);
       return;
     }
     const count=Object.keys(updated.sockets.chaos).length;
@@ -251,7 +256,7 @@ function gameCapture() {
     modal('Sync affinity tabs',
       '<p>Choose the tabs in your affinity folder. Atlas Ledger recognizes their layouts regardless of tab colour. Your selection is saved for next time.</p>'+
       possible.map(k=>'<label class="syncChoice"><input type="checkbox" data-sync-kind="'+k+'" '+(batch.targets.includes(k)?'checked':'')+'>'+
-        '<strong>'+esc(stashName(k))+'</strong><small>'+esc(labels[k])+'</small></label>').join('')+
+        '<strong>'+esc(stashName(k))+'</strong><small>'+esc(k==='breach'?'Breach · Catalysts':labels[k])+'</small></label>').join('')+
       '<p>Click Start sync, then focus PoE 2 in your hideout. Click each tab or tap ← / → and pause one second per tab. Automatic reads wait for the game log (Client.txt) to confirm your hideout. F8 always reads the visible stash tab manually.</p>'+
       '<p>Sync reads stash tabs only. Inventory scans pause until Sync finishes or you cancel. Your previous Auto-scan setting is then restored. Standard, quad and tablet layouts have no item values.</p>'+
       '<div class="actions spread"><span class="muted" id="syncSelection"></span><button class="primary" id="syncStart">Start sync</button></div>');
@@ -784,6 +789,7 @@ function wire() {
   $('#refreshSockets').onclick=e=>refreshPrices(e.currentTarget,'sockets','socket-prices');
   $('#refreshAbyss').onclick=e=>refreshPrices(e.currentTarget,'abyss','abyss-prices');
   $('#refreshFragments').onclick=e=>refreshPrices(e.currentTarget,'fragments','fragment-prices');
+  $('#refreshExpedition').onclick=e=>refreshPrices(e.currentTarget,'expedition','expedition-prices');
   $('#tracking').onclick=openTracking;
   $('#reviewMatches').onclick=()=>openReview();
   $('#exitApp').hidden=!db.desktop;
@@ -856,7 +862,8 @@ function wire() {
     '<p>Closing the dashboard leaves the scanner running. Use Exit in the app or right-click the Atlas Ledger tray icon and choose Exit Atlas Ledger. Only text readings are saved.</p>':'')+
     '<h3>Optional · Watch folder</h3><p>In Edge or Chrome select a dedicated game screenshot folder. Existing images are skipped. New or modified PNGs and JPEGs are processed locally while this page is open. Browser background throttling can delay imports. Use Stop watching to disconnect.</p>'+
     '<h3>2 · Review the subtotal</h3><p>Click a tab to show just that tab. Use checkboxes to combine tabs. Click a price to set a div override. The graph values captured quantities at the selected rates. Earlier totals can be lower if some tabs had not yet been scanned. One Divine Orb always counts as 1 div. If 50 Chaos buy 1 div, for example, enter 0.02 for each Chaos. The saved market snapshot has a fixed date and does not update automatically. Refresh both sides of any transfer or deselect one to avoid counting moved items twice.</p>'+
-    '<p>In the Fragment tab, open the <b>Fragments</b> page. Select Fragments in Sync or press F8. Choose <b>Stash → … → Refresh fragment prices</b> to update splinter and boss fragment prices. Tablets and Trials are separate pages and are excluded from this total.</p>'+
+    '<p>Select <b>Fragments</b>, <b>Breach</b> or <b>Expedition</b> in Sync, or press F8 with the tab open. In Fragments, open the <b>Fragments</b> page. Tablets and Trials are excluded. In Breach, open <b>Catalysts</b>. This includes regular and refined catalysts and the three slots above them. Wombgifts are excluded.</p>'+
+    '<p>Under <b>Stash → …</b>, choose <b>Refresh Fragments + Breach prices</b> to update both tabs together. Choose <b>Refresh Expedition prices</b> for Expedition and Verisium items.</p>'+
     '<p>Choose <b>Stash → … → Refresh Abyss prices</b> to check prices for bones, omens and Kulemak’s Invitation. Open your Abyss tab and press F8 to update the quantities. Click an unpriced item’s price cell to set a manual value.</p>'+
     '<p>Choose <b>Stash → … → Refresh socket &amp; jewel prices</b> to update quotes. '+esc(heartHint)+' Enable <b>Use saved prices</b> to apply them. Each socketable stack needs to be worth at least 3 Chaos before grouping. Smaller stacks stay visible in Tabs for price overrides and are excluded from totals, sales and exports. A manual item price includes every stack of that item.</p>'+
     '<h3>3 · Review your loot and wealth</h3><p>Open your stash within ten minutes of returning to the hideout. Sessions groups repeated visits to each map and ranks your biggest drops. Click a drop to see the snapshot. Map loot groups readings by map, including Expedition logbooks. All inventory scans includes repeats, deposits and unlinked visits. The app remembers your view.</p>'+

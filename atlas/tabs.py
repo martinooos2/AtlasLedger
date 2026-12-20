@@ -15,7 +15,7 @@ from PIL import Image
 from .reader import open_frame
 from .abyss import _ROWS as _ABYSS_ROWS
 from .delirium import _ROWS as _DELIRIUM_ROWS
-from .fragments import SQUARES as _FRAGMENT_SQUARES
+from .fragments import SQUARES as _FIXED_PAGES
 
 
 _WIDTH, _HEIGHT = 890, 1100
@@ -29,7 +29,7 @@ def _centers(*blocks):
 # Coordinates are centers of visible sockets. The empty crafting box and
 # large equipment slots aren't stack sockets and don't contribute to counts.
 _SPECIAL = {
-    "fragments": np.array(_FRAGMENT_SQUARES),
+    **{kind: np.array(centers) for kind, centers in _FIXED_PAGES.items()},
     "abyss": np.array([(x, y) for y, row in _ABYSS_ROWS for x, _ in row]),
     "delirium": np.array([(x, y) for y, row in _DELIRIUM_ROWS for x, _ in row]),
     "currency": _centers(
@@ -161,9 +161,9 @@ def scan_tab(raw: bytes | Image.Image) -> dict:
     best, kind = scores[-1]
     if best >= 16 and best > 1.65 * scores[-2][0]:
         panel = rgb if top == 215 else np.pad(rgb, ((215 - top, 0), (0, 0), (0, 0)))
-        # Only the small sockets vote on Fragments geometry. The reader
-        # counts all twenty slots after checking the larger icons too.
-        detail = "Fragments page." if kind == "fragments" else _slots_detail(panel, kind)
+        # Only the small sockets vote on page geometry. The reader also
+        # checks large icons before reporting the occupied count.
+        detail = f"{kind.capitalize()} page." if kind in _FIXED_PAGES else _slots_detail(panel, kind)
     else:
         grid = np.s_[top:top + _SIDE, 22:22 + _SIDE]
         size = _regular_grid(gray[grid])
