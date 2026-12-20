@@ -72,7 +72,7 @@
 #wealthChart .wc-tip rect {fill:#202020;stroke:#575757}
 #wealthChart .wc-tip text {fill:#c5c5c5}
 #wealthChart .wc-tip text:last-child {fill:#f4cd8a;font-weight:600}
-@container (max-width:575px) {
+@container (max-width:690px) {
   #wealthChart .wc-heading {grid-template-columns:minmax(0,1fr) auto}
   #wealthChart .wc-controls {grid-column:1/-1;grid-row:2;justify-content:space-between;gap:5px}
   #wealthChart .wc-controls select {width:min(43%,129px)}
@@ -81,3 +81,15 @@
   #wealthChart .wc-values span {font-size:15px}
   #wealthChart h2 {font-size:19px}
 }
+
+#wealthChart .wc-hours .scroll {max-height:180px;overflow:auto}
+#wealthChart .wc-hours :is(th,td) {padding:6px 8px;font-size:13px;white-space:nowrap}
+#wealthChart .wc-hours th {position:sticky;top:0;background:#252525;z-index:1}
+#wealthChart .wc-hours p {margin:8px 0}
+#overview:has(.wc-hours:not([hidden])) {align-items:start}
+.wealthStats {flex-wrap:wrap}
+
+#wealthChart .wc-caption {font-size:12px;color:#b8b8b8;margin-top:5px}
+#wealthChart .wc-controls {flex-wrap:wrap}
+#wealthChart .wc-controls select {min-width:115px}
+#wealthChart .wc-plot {height:158px}

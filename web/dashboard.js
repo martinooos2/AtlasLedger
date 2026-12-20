@@ -186,13 +186,43 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
       (!min||Math.abs(i.value??0)>=min)&&(direction==='any'||(direction==='loss'?i.quantity<0:i.quantity>0))&&
       (filter==='all'||(filter==='pending'?!valid(i):valid(i)&&(filter==='priced'?i.price!=null:i.price==null)));
   }
+  function balanceHistory(scans,matches,session=null) {
+    const points=[], balances=new Map();
+    const value=(p,k)=>total(panelRows(p,k).filter(i=>matches(i)&&!off.has(i.key)));
+    const start=session ? Date.parse(session.started_at) : -Infinity;
+    if(session) {
+      for(const [k,p] of Object.entries(session.before)) {
+        if(selected.has(k)) balances.set(k,value(p,k));
+      }
+      if(!balances.size) return [];
+      points.push({time:start,value:[...balances.values()].reduce((a,b)=>a+b,0),growth:0});
+    }
+    let growth=0;
+    for(const s of scans) {
+      const time=Date.parse(s.when);
+      if(!Number.isFinite(time)||time<=start) continue;
+      let changed=false;
+      for(const p of [s.tab,s.inventory]) {
+        if(!p?.items||!selected.has(p.kind)||(session&&!balances.has(p.kind))) continue;
+        // A failed read is not an empty panel. Keep the last usable balance.
+        if(p.items.length&&!p.items.some(valid)) continue;
+        const next=value(p,p.kind);
+        if(balances.has(p.kind)) growth+=next-balances.get(p.kind);
+        balances.set(p.kind,next);
+        changed=true;
+      }
+      if(changed) points.push({time,growth,value:[...balances.values()].reduce((a,b)=>a+b,0)});
+    }
+    return points;
+  }
+
   function drawTrend(matches) {
     const snap=isSnapshot();
     $('#snapshotStats').hidden=!snap||trend;
     $('#wealthChart').hidden=snap&&!trend;
     $('#viewTrend').textContent=trend?'Show snapshot summary':'Show loot graph';
     if(snap&&!trend) return;
-    const points=[];
+    let points=[],sessionPoints=null;
     if(snap) {
       let sum=0;
       for(const row of snapshots.slice().reverse()) {
@@ -201,24 +231,15 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
         points.push({time:Date.parse(row.when),value:sum});
       }
     } else {
-      // Only carry forward observed panels. Never apply the latest stash
-      // quantities retroactively to a time before the panel was scanned.
-      const balance=new Map();
-      for(const s of dataSet()) {
-        let changed=false;
-        for(const p of [s.tab,s.inventory]) {
-          if(!p?.items||!selected.has(p.kind)) continue;
-          const items=panelRows(p,p.kind).filter(i=>matches(i)&&!off.has(i.key));
-          balance.set(p.kind,total(items));
-          changed=true;
-        }
-        if(changed) points.push({time:Date.parse(s.when),value:[...balance.values()].reduce((a,b)=>a+b,0)});
-      }
+      const scans=dataSet().slice().sort((a,b)=>Date.parse(a.when)-Date.parse(b.when));
+      points=balanceHistory(scans,matches);
+      if($('#dataset').value==='live' && activeWealth)
+        sessionPoints=balanceHistory(scans,matches,activeWealth);
     }
     const query=$('#query').value.trim();
     const label=query?(visible.length&&visible.every(i=>i.id===visible[0].id)?visible[0].name:query):snap?'Loot':'Wealth';
-    drawWealthChart(points.filter(p=>Number.isFinite(p.time)).sort((a,b)=>a.time-b.time),compactDiv,label);
-    $('#wealthChart .wc-values strong').title=snap?'Cumulative loot from the displayed snapshot history':'Latest value at selected rates. Earlier totals only include panels scanned by that time.';
+    drawWealthChart(points.filter(p=>Number.isFinite(p.time)).sort((a,b)=>a.time-b.time),compactDiv,label,sessionPoints,snap);
+    $('#wealthChart .wc-values strong').title=snap?'Cumulative loot from the displayed snapshot history':'Latest tracked value at selected rates. Fully unreadable panels keep their last readable balance.';
   }
 
   function breakdown(items) {

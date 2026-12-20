@@ -2,6 +2,7 @@
 
 // Keep sessions independent of the selected sample, displayed stash filters
 // and the manual Farming comparison. The server owns the opening snapshot.
+let activeWealth = null;
 const refreshWealth = (() => {
   let version=0, posting=false;
   const tone=x=>x>0?'good':x<0?'bad':'';
@@ -9,6 +10,11 @@ const refreshWealth = (() => {
   const locations=(kinds,names)=>kinds.map(k=>esc(names?.[k]||labels[k]||k)).join(' · ');
   const flag=r=>r.change_partial?' <small class="warn">Partial</small>':'';
   const clock=r=>r.minutes<1?'&lt;1 min':num(r.minutes,1)+' min';
+
+  function perHour(r) {
+    if (r.minutes < 1 || r.change_div == null) return '—';
+    return change(r.change_div * 60 / r.minutes);
+  }
 
   function summary(r,live) {
     const warnings=[];
@@ -23,7 +29,7 @@ const refreshWealth = (() => {
     return '<div class="totals wealthStats">'+metric('Starting value',amount(r.before_div))+
       metric(live?'Current value':'Ending value',amount(r.after_div))+
       metric('Wealth change',signed(r.change_div)+' <small>div</small>',tone(r.change_div))+
-      metric('Duration',clock(r))+'</div>'+
+      metric('Avg / hour',perHour(r))+metric('Duration',clock(r))+'</div>'+
       '<p class="wealthInfo">'+esc(date(r.started_at))+(live?'':' – '+esc(date(r.saved_at)))+
       ' &nbsp;·&nbsp; '+locations(Object.keys(r.before),r.tabs)+'</p>'+
       warnings.map(w=>'<p class="warn">'+w+'</p>').join('')+
@@ -36,6 +42,7 @@ const refreshWealth = (() => {
   }
 
   function draw({available,active:r,sessions}) {
+    activeWealth = r;
     $('#wealthSetup').hidden=!!r;
     $('#wealthLive').hidden=!r;
     $('#wealthStart').disabled=!available.length;
@@ -57,11 +64,11 @@ const refreshWealth = (() => {
           request({action:'cancel',id:r.id});
       };
     } else $('#wealthLive').replaceChildren();
-    $('#wealthList').innerHTML='<table><thead><tr><th>Session</th><th>Saved</th><th>Duration</th><th>Start</th><th>End</th><th>Wealth change</th><th></th></tr></thead><tbody>'+
+    $('#wealthList').innerHTML='<table><thead><tr><th>Session</th><th>Saved</th><th>Duration</th><th>Start</th><th>End</th><th>Wealth change</th><th>Avg / hour</th><th></th></tr></thead><tbody>'+
       (sessions.map((s,i)=>'<tr><td>'+esc(s.name)+flag(s)+'</td><td>'+esc(date(s.saved_at))+'</td><td>'+clock(s)+
-        '</td><td>'+amount(s.before_div)+'</td><td>'+amount(s.after_div)+'</td><td>'+change(s.change_div)+
+        '</td><td>'+amount(s.before_div)+'</td><td>'+amount(s.after_div)+'</td><td>'+change(s.change_div)+'</td><td>'+perHour(s)+
         '</td><td><button class="link" data-wealth-detail="'+i+'">Details ↗</button></td></tr>').join('')||
-        empty('Saved sessions will appear here with their gains and losses.'))+'</tbody></table>';
+        empty('Saved sessions will appear here with their gains and losses.',8))+'</tbody></table>';
     $$('[data-wealth-detail]').forEach(button=>button.onclick=()=>{
       const record=sessions[Number(button.dataset.wealthDetail)];
       modal(record.name,summary(record,false));
@@ -87,6 +94,16 @@ const refreshWealth = (() => {
   $('#wealthName').onkeydown=e=>{if(e.key==='Enter') $('#wealthStart').click();};
   window.addEventListener('focus',()=>{
     if(db && current()==='history' && !$('#dialog').open) request();
+  });
+  // Restore a running session when the app opens directly on Stash.
+  window.addEventListener('load',async ()=>{
+    const order=version;
+    try {
+      const state=await api('wealth');
+      if(version!==order) return;
+      activeWealth=state.active;
+      if(activeWealth && db && current()==='stash') renderStash();
+    } catch { /* Sessions can still be refreshed from History. */ }
   });
   return ()=>request();
 })();

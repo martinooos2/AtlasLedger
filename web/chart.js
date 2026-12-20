@@ -1,7 +1,7 @@
 // The caller supplies timestamped valuations in divines for the current selection.
 window.drawWealthChart = (() => {
   const hour = 3600000;
-  let chart, readings, format, observer, hourly = false;
+  let chart, readings, format, observer, hourly = false, growth = true, session, loot;
 
   function initialize(section) {
     chart = section;
@@ -11,22 +11,37 @@ window.drawWealthChart = (() => {
         <h2>Wealth</h2>
         <div class="wc-controls">
           <div role="group" aria-label="Wealth display">
-            <button type="button" aria-pressed="true" title="Total value at each reading">Total</button>
+            <button type="button" aria-pressed="true" title="Cumulative change from the first reading">Growth</button>
+            <button type="button" aria-pressed="false" title="Total value at each reading">Total</button>
             <button type="button" aria-pressed="false" title="Net changes recorded in each clock hour">Hourly</button>
           </div>
           <select aria-label="Wealth time range" title="Period ending at the latest reading">
-            <option value="1">24 Hours</option>
-            <option value="7" selected>7 Days</option>
-            <option value="30">30 Days</option>
+            <option value="session" hidden>Session</option>
+            <option value="0.25">15 Minutes</option>
+            <option value="0.5">30 Minutes</option>
+            <option value="1" selected>1 Hour</option>
+            <option value="3">3 Hours</option>
+            <option value="6">6 Hours</option>
+            <option value="24">24 Hours</option>
+            <option value="168">7 Days</option>
+            <option value="720">30 Days</option>
             <option value="0">All time</option>
           </select>
         </div>
         <div class="wc-values"><span></span><strong></strong></div>
       </div>
-      <div class="wc-plot"><svg aria-hidden="true"></svg><p></p></div>`;
+      <div class="wc-plot"><svg aria-hidden="true"></svg><p></p></div>
+      <div class="wc-caption"></div>
+      <div class="wc-hours" hidden>
+        <p class="hint">Changes are grouped by local scan hour. Gaps are skipped. The first and last hours may be partial.</p>
+        <div class="scroll"><table aria-label="Hourly balance changes"><thead><tr>
+          <th>Hour</th><th>Opening</th><th>Closing</th><th>Change</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>`;
     chart.querySelectorAll('button').forEach((button, index) => {
       button.onclick = () => {
-        hourly = index === 1;
+        growth = index === 0;
+        hourly = index === 2;
         chart.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button));
         render();
       };
@@ -37,6 +52,22 @@ window.drawWealthChart = (() => {
     observer.observe(chart.querySelector('.wc-plot'));
   }
 
+  // Preserve the actual baseline and last observation per five-minute interval.
+  function growthSeries(rows) {
+    if(!rows.length) return [];
+    const result=[{time:rows[0].time,value:0}];
+    const base=rows[0].growth ?? rows[0].value;
+    let previous;
+    for(const row of rows.slice(1)) {
+      const bucket=Math.floor(row.time/300000);
+      if(bucket===previous) result.pop();
+      const net=(row.growth ?? row.value)-base;
+      result.push({time:row.time,value:Math.abs(net)<1e-10?0:net});
+      previous=bucket;
+    }
+    return result;
+  }
+
   function byHour(rows) {
     // Attribute each change to the hour it was observed. Do not invent values
     // for gaps between scans or count the initial balance as earnings.
@@ -44,29 +75,61 @@ window.drawWealthChart = (() => {
     for (let i = 1; i < rows.length; i++) {
       const date = new Date(rows[i].time);
       const time = rows[i].time - (date.getMinutes()*60000 + date.getSeconds()*1000 + date.getMilliseconds());
-      if (hours.at(-1)?.time !== time) hours.push({time, value:0});
-      hours.at(-1).value += rows[i].value - rows[i-1].value;
+      if (hours.at(-1)?.time !== time) hours.push({time, opening:rows[i-1].value});
+      const bucket = hours.at(-1);
+      bucket.closing = rows[i].value;
+      bucket.value = (bucket.value || 0) + (rows[i].growth != null ?
+        rows[i].growth - rows[i-1].growth : rows[i].value - rows[i-1].value);
     }
     return hours;
   }
 
   function render() {
     const find = sel => chart.querySelector(sel);
-    const range = Number(find('select').value);
-    const last = readings.at(-1);
-    const rows = range && last ? readings.filter(r => r.time >= last.time - range*24*hour) : readings;
-    const points = hourly ? byHour(rows) : rows;
+    const picker=find('select');
+    find('option[value=session]').hidden=!session;
+    if(!session && picker.value==='session') picker.value='1';
+    const inSession=picker.value==='session';
+    const range=Number(picker.value);
+    const source=inSession?session:readings;
+    const last=source.at(-1);
+    const rows=range && last ? source.filter(r=>r.time>=last.time-range*hour) : source;
+    const series=growthSeries(rows);
+    const points=hourly ? byHour(rows) : growth ? series : rows;
+    const caption=find('.wc-caption');
+    caption.textContent=growth && rows.length ? (rows.length===1 ? 'Baseline set · Waiting for another scan' :
+      (inSession?'Session start':'First scan')+' '+new Date(rows[0].time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+
+      ' · 5 min intervals'+(loot?'':inSession?' · Starting tabs only':' · First tab balances excluded')) : '';
+    caption.hidden=!caption.textContent;
+    find('.wc-hours p').textContent='Local scan hours · Gaps skipped · Partial hours included.'+
+      (loot?'':' Change excludes first balances of newly scanned tabs.');
+    const breakdown = find('.wc-hours');
+    breakdown.hidden = !hourly || !points.length;
+    if (!breakdown.hidden) {
+      const stamp = new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+      const body = find('tbody');
+      body.replaceChildren();
+      for (const p of points.slice().reverse()) {
+        const row = body.insertRow();
+        row.insertCell().textContent = stamp.format(p.time);
+        row.insertCell().textContent = format(p.opening);
+        row.insertCell().textContent = format(p.closing);
+        const cell = row.insertCell();
+        cell.textContent = format(p.value,true);
+        cell.className = p.value > 0 ? 'wc-plus' : p.value < 0 ? 'wc-minus' : '';
+      }
+    }
     const delta = find('.wc-values span'), total = find('.wc-values strong');
-    const gain = rows.length > 1 ? last.value - rows[0].value : null;
+    const gain = rows.length > 1 ? growth || hourly ? series.at(-1).value : last.value - rows[0].value : null;
     delta.textContent = gain === null ? '' : format(gain, true);
-    delta.title = 'Net change between the first and last readings in this period';
+    delta.title = growth || hourly ? 'Change since the first scan, excluding new tab balances' : 'Difference in total balances, including newly scanned tabs';
     delta.className = gain < 0 ? 'wc-minus' : 'wc-plus';
     total.textContent = last ? format(last.value) : '—';
     total.title = 'Latest value';
 
     const plot = find('.wc-plot'), svg = find('svg'), note = find('.wc-plot p');
     const w = plot.clientWidth, h = plot.clientHeight;
-    note.textContent = points.length ? '' : last ? 'Hourly changes need two readings.' : 'No readings for this selection.';
+    note.textContent = points.length ? '' : inSession && !last ? 'Select a tab scanned before the session started.' : last ? 'Hourly changes need two readings.' : 'No readings for this selection.';
     note.hidden = !!points.length;
     svg.replaceChildren();
     for (const attr of ['tabindex','role','aria-label','aria-valuemin','aria-valuemax','aria-valuenow','aria-valuetext']) {
@@ -93,7 +156,7 @@ window.drawWealthChart = (() => {
     const x = t => left+(right-left)*(span ? (t-first)/span : .5);
     const y = v => top+(bottom-top)*(high-v)/(high-low);
     add('path', {class:'wc-axis', d:`M${left} ${top}V${bottom}H${right}`});
-    if (lo < 0 && hi > 0) add('line',{class:'wc-zero', x1:left, x2:right, y1:y(0), y2:y(0)});
+    if ((growth && points.length>1) || (lo < 0 && hi > 0)) add('line',{class:'wc-zero', x1:left, x2:right, y1:y(0), y2:y(0)});
     for (const v of format(hi) === format(lo) ? [hi] : [hi,lo]) {
       add('text', {x:left-9, y:y(v)+4, 'text-anchor':'end'}, format(v));
     }
@@ -126,6 +189,9 @@ window.drawWealthChart = (() => {
       }
     }
     add('polyline',{class:'wc-series', points:points.map(p => x(p.time)+','+y(p.value)).join(' ')});
+    if(growth && points.length<=36) {
+      for(const p of points.slice(0,-1)) add('circle',{class:'wc-dot',cx:x(p.time),cy:y(p.value),r:2.7});
+    }
     const latest = points.at(-1);
     add('circle',{class:'wc-dot', cx:x(latest.time), cy:y(latest.value), r:span?3:4});
 
@@ -140,7 +206,7 @@ window.drawWealthChart = (() => {
       index = Math.max(0, Math.min(points.length-1,i));
       const p = points[index], px = x(p.time), py = y(p.value);
       date.textContent = fullDate.format(p.time);
-      amount.textContent = (hourly ? 'Change  ' : 'Total  ') + format(p.value,hourly);
+      amount.textContent = (growth ? 'Growth  ' : hourly ? 'Change  ' : 'Total  ') + format(p.value,growth || hourly);
       plot.setAttribute('aria-valuenow',index+1);
       plot.setAttribute('aria-valuetext',date.textContent+' · '+amount.textContent);
       tip.setAttribute('visibility','visible');
@@ -169,7 +235,7 @@ window.drawWealthChart = (() => {
     };
     plot.tabIndex = 0;
     plot.setAttribute('role','slider');
-    plot.setAttribute('aria-label',find('h2').textContent+(hourly?' hourly changes':' history'));
+    plot.setAttribute('aria-label',find('h2').textContent+(growth?' growth':hourly?' hourly changes':' history'));
     plot.setAttribute('aria-valuemin',1);
     plot.setAttribute('aria-valuemax',points.length);
     plot.setAttribute('aria-valuenow',points.length);
@@ -185,12 +251,19 @@ window.drawWealthChart = (() => {
     };
   }
 
-  return function drawWealthChart(points, formatValue, title='Wealth') {
+  return function drawWealthChart(points, formatValue, title='Wealth', sessionPoints=null, isLoot=false) {
     const section = document.getElementById('wealthChart');
     if (!section) return;
     readings = points.filter(p => Number.isFinite(p.time) && Number.isFinite(p.value));
     format = formatValue;
     if (chart !== section) initialize(section);
+    session=sessionPoints;
+    if(loot!==isLoot) {
+      loot=isLoot;
+      growth=!loot;
+      hourly=false;
+      chart.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===(loot?1:0)));
+    }
     const heading = chart.querySelector('h2');
     heading.textContent = title;
     heading.title = title;
