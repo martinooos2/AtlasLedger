@@ -1,8 +1,9 @@
-"""Read fixed sockets on the Fragments, Breach (Catalysts) and Expedition pages."""
+"""Read fixed sockets on Fragments, Breach, Expedition and the five Augment pages."""
 from time import perf_counter
 
 from .reader import Reader
-from .special import _MIN_COUNTER_HEIGHT, _REFERENCE, _counter, _image, _rim
+from .augments import AUGMENT_ROWS, SHARED_ART, _row
+from .special import _MIN_COUNTER_HEIGHT, _REFERENCE, _counter, _image, _rim, _rune_detail
 import cv2
 import numpy as np
 from PIL import Image
@@ -21,10 +22,6 @@ ROWS = (
            (570, "simulacrum"), (660, "ravens-reflection"), (777, "kulemaks-invitation"))),
     (943, ((364, "deadly-fate"), (445, "cowardly-fate"), (526, "victorious-fate"))),
 )
-
-def _row(x, *keys):
-    return tuple((x + 90 * col, key) for col, key in enumerate(keys))
-
 
 def _catalysts(prefix=""):
     return (
@@ -55,7 +52,7 @@ EXPEDITION_ROWS = (
 )
 SPANS = {"shattered-triskelion": (2, 2), "breachlord-sac": (2, 2), "origin-cradle": (2, 2),
          "the-triskelion-reforged": (2, 2), "head-of-the-king": (2, 1)}
-LAYOUTS = {"fragments": ROWS, "breach": BREACH_ROWS, "expedition": EXPEDITION_ROWS}
+LAYOUTS = {"fragments": ROWS, "breach": BREACH_ROWS, "expedition": EXPEDITION_ROWS, **AUGMENT_ROWS}
 SQUARES = {kind: tuple((x, y) for y, row in layout for x, key in row if key not in SPANS)
            for kind, layout in LAYOUTS.items()}
 
@@ -73,18 +70,67 @@ def _offset(panel, kind):
     raise ValueError(f"The {kind.capitalize()} page is not fully visible.")
 
 
-def _thin_one(engine, corner):
+def _thin_one(engine, corner, *, glowing=False):
     """Verify a faint single 1 after scaling, without accepting a missing digit."""
-    candidate, seen, score = engine._read_stack(corner, retry=True, scored=True)
-    if not seen or candidate != 1 or score < .74:
-        return False
     glyph = corner[6:22, :28]
     ink = (np.ptp(glyph, axis=2) < 42) & (glyph.min(axis=2) > 115)
     columns = ink.sum(axis=0)
     # Two adjacent tall strokes, a short serif at the upper left and no
     # second digit. A clipped multi-digit count must remain unverified.
-    return (any(columns[x:x+2].min() >= 12 and ink[:6, x-3:x].sum() >= 3 for x in range(9, 13))
-            and columns[15:].max() <= 2 and columns[15:].sum() <= 8)
+    if not any(columns[x:x+2].min() >= 12 and ink[:6, x-3:x].sum() >= 3 for x in range(9, 13)):
+        return False
+    if glowing:
+        # Ignore the coloured halo only after ruling out a second white digit.
+        clean = (np.ptp(glyph, axis=2) < 15) & (glyph.min(axis=2) > 160)
+        tail = clean[:, 15:]
+        if tail.sum() > 10 or tail.sum(axis=0).max() > 3 or clean[:, 9:14].sum(axis=0).max() < 11:
+            return False
+        corner = corner.copy()
+        corner[:, 15:] = 0
+    elif columns[15:].max() > 2 or columns[15:].sum() > 8:
+        return False
+    candidate, seen, score = engine._read_stack(corner, retry=True, scored=True)
+    return seen and candidate == 1 and score >= (.68 if glowing else .74)
+
+
+def _augment_stack(engine, cell, height, count):
+    if height < _MIN_COUNTER_HEIGHT or (count and count > 5000):
+        return None
+    if height == _REFERENCE and (not count or count >= 100):
+        # A bright vertical streak in the artwork can look like a trailing
+        # digit. Check the white ink alone before accepting a shorter prefix.
+        neutral = np.ptp(cell, axis=2)
+        light = cell.min(axis=2)
+        readings = []
+        for tolerance in (4, 5):
+            mask = (neutral <= tolerance) & (light >= 130)
+            mask[20:] = False
+            isolated = np.zeros_like(cell)
+            isolated[mask] = cell[mask]
+            readings.append(_counter(engine, isolated))
+        clean = readings[0]
+        if clean and clean == readings[1] and clean <= 5000:
+            if not count or str(count).startswith(str(clean)):
+                return clean
+            return None
+    if count:
+        return count
+    if _thin_one(engine, cell, glowing=True):
+        return 1
+    if height >= _REFERENCE:
+        return None
+    # A thin serif on a dark icon may be lost when expanding a 1080p image.
+    # Require two independent contrast levels to pass the full glyph check.
+    light = cell.min(axis=2)
+    neutral = np.ptp(cell, axis=2) < 40
+    neutral[22:] = False
+    for level in (90, 100):
+        mask = neutral & (light > level)
+        high = np.zeros_like(cell)
+        high[mask] = np.minimum(255, 150 + 3 * (light[mask].astype(int) - level))[:, None]
+        if not _thin_one(engine, high):
+            return None
+    return 1
 
 
 def _stack(engine, cell, height):
@@ -144,8 +190,12 @@ def read_fixed_page(reader: Reader, raw: bytes | Image.Image, kind: str) -> dict
     items = []
     with reader._lock:
         engine = reader._reader
+        slot_index = 0
         for row, (base, slots) in enumerate(LAYOUTS[kind]):
             for col, (x, expected) in enumerate(slots):
+                # Preserve the original Runes slot keys used for learned corrections.
+                coords = divmod(slot_index, 12) if kind == "runes" else (row, col)
+                slot_index += 1
                 cols, rows = SPANS.get(expected, (1, 1))
                 left, top = x - 35 * cols, base + offset - 35 * rows
                 cell = panel[top:top + rows*70, left:left + cols*70]
@@ -155,10 +205,17 @@ def read_fixed_page(reader: Reader, raw: bytes | Image.Image, kind: str) -> dict
                 # The 3:2 artwork is centred inside a 2:1 frame.
                 art = cell[:, 17:122] if expected == "head-of-the-king" else cell
                 item, score = engine._match_cell(art, linear=True)
+                if item and item.id == SHARED_ART.get(expected):
+                    item = reader._catalog.get(expected)
                 if not item or item.id != expected or not .90 <= score <= 1.0:
                     item = None
+                elif kind == "runes" and base >= 819 and _rune_detail(item, cell) < .99:
+                    # Check the inscription independently of the purple halo.
+                    item = None
                 count = _stack(engine, cell, h)
-                stack = dict(row=row, col=col, id=item.id if item else None,
+                if item and kind in AUGMENT_ROWS:
+                    count = _augment_stack(engine, cell, h, count)
+                stack = dict(row=coords[0], col=coords[1], id=item.id if item else None,
                              name=item.name if item else "Unknown", quantity=count,
                              confidence=round(float(score), 4) if item else None,
                              pending=item is None or count is None,

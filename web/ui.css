@@ -169,6 +169,11 @@ dialog h2{font-size:20px}
 .syncChoice{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid var(--edge);cursor:pointer}
 .syncChoice strong{color:var(--text);overflow-wrap:anywhere}
 .syncChoice small{margin-left:auto}
+.syncGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));column-gap:24px}
+.syncGrid .syncChoice{padding:8px 2px}
+.syncGrid small:empty{display:none}
+.syncChoice.runeToggle{margin-top:12px;padding:10px 12px;border:1px solid #465d74;border-radius:4px;background:#243440}
+.syncChoice.runeToggle strong{color:#8ed0ff}
 @media(max-width:920px){header:has(#exitApp:not([hidden])) .online{display:none}#exitApp{margin-left:auto}}
 @media(min-width:1537px){#stash{border-left:1px solid var(--edge)}}
 @media(max-width:1050px){#stash{grid-template-columns:205px minmax(0,1fr)}aside{padding:32px 12px}nav{gap:5px}header{gap:12px}.brand{margin-right:5px}.setup{grid-template-columns:repeat(3,minmax(0,1fr))}}

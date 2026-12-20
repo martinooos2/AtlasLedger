@@ -6,9 +6,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 from atlas.fragments import LAYOUTS, ROWS, SPANS, read_fixed_page, read_fragments
+from atlas.augments import AUGMENT_ROWS, SHARED_ART
+from atlas.panels import RUNE_PAGES
 from atlas.ledger import preview
 from atlas.reader import Reader
 from atlas.scans import LocalData
@@ -42,18 +44,22 @@ def frame(offset=0, layout=ROWS):
     return image
 
 
-def add_stack(image, x, y, key, icon_path, count):
+def add_stack(image, x, y, key, icon_path, count, *, outline=False):
     cols, rows = SPANS.get(key, (1, 1))
     tile = Image.new("RGB", (cols*70, rows*70), (1, 1, 29))
     with Image.open(icon_path) as source:
         icon = source.convert("RGBA").resize((105, 70) if key == "head-of-the-king" else tile.size)
     tile.paste(icon, ((tile.width-icon.width)//2, 0), icon.getchannel("A"))
     left = 7
+    digits = Image.new("L", tile.size)
     for char in str(count):
         with Image.open(ROOT / "data/digits" / f"{char}.png") as glyph:
             mask = glyph.convert("L")
-            tile.paste("white", (left, 20-mask.height, left+mask.width, 20), mask)
+            digits.paste(mask, (left, 20-mask.height))
             left += mask.width + 1
+    if outline:
+        tile.paste("black", (0, 0, *tile.size), digits.filter(ImageFilter.MaxFilter(5)))
+    tile.paste("white", (0, 0, *tile.size), digits)
     image.paste(tile, (x-cols*35, y-rows*35))
 
 
@@ -78,6 +84,82 @@ class FragmentReaderTests(unittest.TestCase):
         ImageDraw.Draw(image).rectangle((0, 752, 850, 885), fill="black")
         with self.assertRaises(ValueError):
             read_fragments(self.reader, image)
+
+    def test_rune_page_layouts_are_disjoint(self):
+        self.assertEqual(tuple(AUGMENT_ROWS), RUNE_PAGES)
+        seen = set()
+        for layout, size in zip(AUGMENT_ROWS.values(), (67, 61, 48, 31, 17), strict=True):
+            ids = {key for _, row in layout for _, key in row}
+            self.assertEqual(len(ids), size)
+            self.assertTrue(ids.isdisjoint(seen))
+            seen.update(ids)
+        self.assertTrue(set(SHARED_ART) <= seen)
+
+    @unittest.skipUnless((ROOT / "data/supplement/soul-core-of-vizoma.png").is_file()
+                         and (ROOT / "data/supplement/hawk-idol.webp").is_file(), "Local icons unavailable")
+    def test_each_rune_page_full_including_matching_icon_pairs(self):
+        reader = Reader(ROOT)
+        for kind, layout in AUGMENT_ROWS.items():
+            for shift, n in ((0, 1), (-47, 12)):
+                with self.subTest(kind=kind, shift=shift):
+                    image = frame(shift, layout)
+                    expected = {}
+                    for y, row in layout:
+                        for x, key in row:
+                            expected[key] = n
+                            add_stack(image, x, y+shift, key, reader._catalog.get(key).icon_path,
+                                      n, outline=True)
+                    self.assertEqual(scan_tab(image)["kind"], kind)
+                    items = read_fixed_page(reader, image, kind)["items"]
+                    self.assertEqual(len(items), len(expected))
+                    self.assertEqual({i["id"]: i["quantity"] for i in items if not i["pending"]}, expected)
+
+    def test_special_runes_require_matching_inscription(self):
+        layout = AUGMENT_ROWS["runes"]
+        image = frame(layout=layout)
+        y, row = layout[-1]
+        x, key = row[0]
+        self.engine._match_cell.return_value = (SimpleNamespace(id=key, name="Rune"), .99)
+        ImageDraw.Draw(image).rectangle((x-8, y-8, x+8, y+8), fill="red")
+        with patch("atlas.fragments._rune_detail", return_value=.96):
+            item, = read_fixed_page(self.reader, image, "runes")["items"]
+            self.assertIsNone(item["id"])
+            self.assertTrue(item["pending"])
+
+    @unittest.skipUnless((ROOT / "data/supplement/ancient-rune-of-dueling.png").is_file(),
+                         "Local icons unavailable")
+    def test_inventory_cannot_disambiguate_shared_kalguuran_art(self):
+        from vendor.truediv.layout import grid_rect_for
+        reader = Reader(ROOT)
+        image = Image.new("RGB", (2560, 1440), (12, 12, 12))
+        rect = grid_rect_for(*image.size)
+        draw = ImageDraw.Draw(image)
+        for i in range(1, 12):
+            x = rect.left + i * 70
+            draw.line((x, rect.top, x, rect.top + rect.height), fill="gray")
+        for i in range(1, 5):
+            y = rect.top + i * 70
+            draw.line((rect.left, y, rect.left + rect.width, y), fill="gray")
+        for col, key in enumerate(SHARED_ART):
+            add_stack(image, rect.left + 35 + col * 70, rect.top + 35, key,
+                      reader._catalog.get(key).icon_path, 1, outline=True)
+        found = reader.read(image)["items"]
+        self.assertEqual(len(found), 3)
+        for item in found:
+            self.assertTrue(item["pending"])
+            self.assertIsNone(item["id"])
+            self.assertIn("share", item["review_reason"])
+
+    def test_empty_rune_page_replaces_only_its_own_balance(self):
+        scans = [dict(id=str(n), when="2026-12-20", tab=dict(kind=kind,
+                      items=[dict(id=kind, name=kind, quantity=n+1)]))
+                 for n, kind in enumerate(RUNE_PAGES)]
+        scans.extend([dict(id="new", when="2026-12-21", tab=dict(kind="idols", items=[])),
+                      dict(id="partial", when="2026-12-22", tab=dict(kind="runes"))])
+        latest = _panels(scans)
+        self.assertEqual(list(latest), list(RUNE_PAGES))
+        self.assertEqual([sum(i["quantity"] for i in p["items"]) for p in latest.values()],
+                         [1, 2, 3, 0, 5])
 
     def test_inner_buttons_alone_cannot_replace_the_catalyst_page(self):
         image = frame(layout=LAYOUTS["breach"])

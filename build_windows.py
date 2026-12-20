@@ -16,7 +16,7 @@ BUILD = ROOT / "build" / "portable"
 NAME = "Atlas Ledger"
 EXAMPLES = ("calibration", "loot_test", "grotto_test", "fortress_test",
             "mire_test", "crop_test", "market", "tabs")
-GUIDE = """Atlas Ledger 0.16   |   Windows
+GUIDE = """Atlas Ledger 0.17   |   Windows
 
 Open and exit
 
@@ -49,7 +49,7 @@ Set up your stash
 3. Done syncing means every chosen layout was read. The setup checklist
    pauses inventory tracking and restores Auto-scan when finished.
 4. Stash > Scan log lists each capture. Currency, Fragments, Abyss, Delirium,
-   Ritual, Runes, Essences, Breach and Expedition support item values.
+   Ritual, all five RUNE pages, Essences, Breach and Expedition have values.
    Standard, Quad and Tablets show layout estimates only.
 
 Stash > Tabs
@@ -85,8 +85,14 @@ an unpriced item’s price cell to set a manual price in Divine Orbs.
 Use Stash > … > Refresh socket & jewel prices to update poe.ninja prices for
 runes, soul cores and idols in Conquerors of Wraeclast. Enable Use saved
 prices. Each stack needs to be worth at least 3 Chaos before grouping.
-A manual item price overrides this cutoff. Open the main Runes page and
-press F8 to update old readings. Other socketable subpages are unsupported.
+Manual item prices override this cutoff. Items without a quote can be
+priced by hand.
+
+In Sync, check RUNE > All five pages. In your hideout open the socketable
+tab, click the five icons from left to right and pause a second on each.
+These are Runes, Kalguuran Runes, Soul Cores, Idols and Ancient Augments.
+Click RUNE in Stash > Tabs for their combined value or pick one page.
+F8 updates only the visible page. An empty page clears its own balance.
 
 The Heart of the Well estimate uses the general uncorrupted poe.ninja
 price. There is no separate quote for unidentified copies. Check the icon
@@ -230,7 +236,9 @@ def main():
     assets = ("web", "data", "supplemental-templates.json", "forgemark-templates.json")
     if not all((ROOT / path).is_file() for path in ("data/cache/catalog.json",
                                                    "data/supplement/ravens-reflection.webp",
-                                                   "data/supplement/breachstone.png")):
+                                                   "data/supplement/breachstone.png",
+                                                   "data/supplement/soul-core-of-vizoma.png",
+                                                   "data/supplement/amanamus-gaze.png")):
         parser.error("Install recognition data with setup_data.py --forgemarks --idols --jewels --fragments first.")
     BUILD.mkdir(parents=True, exist_ok=True)
     icon = BUILD / "atlas.ico"

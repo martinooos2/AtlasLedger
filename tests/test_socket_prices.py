@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from atlas.augments import GAZES, SHARED_ART
 from atlas.scans import LocalData
 from atlas.snapshots import Snapshots
 from atlas.socket_prices import (GROUPS, HEART, LEAGUE, heart_reference, market_data,
@@ -25,6 +26,13 @@ def jewels():
     return dict(core=dict(primary="divine", rates=dict(chaos=22.31)),
                 lines=[dict(name="Heart of the Well", detailsId="heart-of-the-well-diamond",
                             baseType="Diamond", corrupted=False, listingCount=50, primaryValue=0.6724)])
+
+
+def abyss():
+    keys = [*sorted(GAZES), "gnawed-rib"]
+    return dict(core=dict(primary="divine", rates=dict(chaos=30)),
+                items=[dict(id=k, image="art/" + k) for k in keys],
+                lines=[dict(id=k, primaryValue=0.05, volumePrimaryValue=5) for k in keys])
 
 
 def scan(second, *quantities):
@@ -57,6 +65,56 @@ class SocketTests(unittest.TestCase):
             group["lines"].append(dict(id=key, primaryValue=12, volumePrimaryValue=volume))
         actual = parse_quotes(sheets, [*GROUPS, "x", "y", "z"])
         self.assertEqual(actual["chaos"], self.saved["chaos"])
+
+    def test_exact_kalguuran_pairs_have_separate_quotes_and_cutoffs(self):
+        sheets = feeds()
+        group = sheets["Runes"]
+        keys = [*GROUPS, *SHARED_ART, *SHARED_ART.values()]
+        for alias, original in SHARED_ART.items():
+            for key, price in ((alias, .12), (original, .04)):
+                group["items"].append(dict(id=key, image="art/" + original))
+                group["lines"].append(dict(id=key, primaryValue=price, volumePrimaryValue=2))
+        quotes = parse_quotes(sheets, keys)
+        self.assertEqual(len(SHARED_ART), 3)
+        for alias, original in SHARED_ART.items():
+            self.assertEqual(quotes["chaos"][alias], 3)
+            self.assertEqual(quotes["chaos"][original], 1)
+            self.assertEqual(quotes["minimums"][alias], 1)
+            self.assertEqual(quotes["minimums"][original], 3)
+            group["items"].append(dict(id="unknown-" + alias, image="art/" + original))
+        self.assertEqual(parse_quotes(sheets, keys)["chaos"], self.saved["chaos"])
+
+    def test_only_gazes_from_abyss_use_the_socketable_cutoff(self):
+        sheets = dict(feeds(), Abyss=abyss())
+        keys = [*GROUPS, *GAZES, "gnawed-rib"]
+        quotes = parse_quotes(sheets, keys)
+        self.assertEqual(GAZES, {"amanamus-gaze", "tecrods-gaze", "kurgals-gaze", "ulamans-gaze"})
+        self.assertEqual(set(quotes["chaos"]), set(GROUPS) | GAZES)
+        for key in GAZES:
+            self.assertEqual(quotes["chaos"][key], 1.5)
+            self.assertEqual(quotes["minimums"][key], 2)
+        # A partial catalog can still use the original three feeds.
+        self.assertEqual(parse_quotes(feeds(), keys)["chaos"], self.saved["chaos"])
+        self.assertEqual(parse_quotes(sheets, GROUPS)["chaos"], self.saved["chaos"])
+
+    def test_missing_or_unusable_gaze_feed_cannot_replace_socket_prices(self):
+        sheets = feeds()
+        keys = [*GROUPS, *GAZES, "gnawed-rib"]
+        with patch("atlas.socket_prices._get", side_effect=sheets.__getitem__) as fetch:
+            with self.assertRaisesRegex(ValueError, "unchanged"):
+                refresh(self.data, keys)
+            self.assertEqual([call.args[0] for call in fetch.call_args_list], [*GROUPS, "Abyss"])
+            self.assertEqual(self.data.read("socket_prices", None), self.saved)
+            sheets["Abyss"] = abyss()
+            updated = refresh(self.data, keys)
+            self.assertEqual(updated["sockets"]["minimums"]["amanamus-gaze"], 2)
+            sheets["Runes"]["lines"][0]["primaryValue"] = .2
+            for item in sheets["Abyss"]["lines"]:
+                if item["id"] in GAZES:
+                    item["volumePrimaryValue"] = 0
+            with self.assertRaisesRegex(ValueError, "unchanged"):
+                refresh(self.data, keys)
+            self.assertEqual(market_data(self.data), updated)
 
     def test_refresh_preserves_base_and_failed_request_preserves_previous_quotes(self):
         base = dict(title=LEAGUE, provider="Saved", rates=dict(chaos=0.05, currency=1))

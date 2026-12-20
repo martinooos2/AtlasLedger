@@ -110,7 +110,9 @@ class StashOnlyTests(unittest.TestCase):
 
     def test_specialist_uses_stash_reader_even_when_inventory_is_visible(self):
         for kind, reader in (("currency", "read_currency"), ("delirium", "read_delirium"),
-                             ("ritual", "read_special"), ("runes", "read_special"),
+                             ("ritual", "read_special"), ("runes", "read_fixed_page"),
+                             ("kalguuran", "read_fixed_page"), ("soulcores", "read_fixed_page"),
+                             ("idols", "read_fixed_page"), ("ancient", "read_fixed_page"),
                              ("essence", "read_special"), ("abyss", "read_abyss"),
                              ("fragments", "read_fixed_page"), ("breach", "read_fixed_page"),
                              ("expedition", "read_fixed_page")):

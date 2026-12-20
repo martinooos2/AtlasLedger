@@ -11,11 +11,13 @@ from urllib.request import Request, urlopen
 from http.client import HTTPException
 
 from .abyss import _ROWS as _ABYSS_ROWS
+from .augments import GAZES, SHARED_ART
 from .fragments import BREACH_ROWS, EXPEDITION_ROWS, ROWS as _FRAGMENT_ROWS
 
 
 LEAGUE = "Conquerors of Wraeclast"
 GROUPS = ("Runes", "SoulCores", "Idols")
+_RUNE_PAIRS = {frozenset(pair) for pair in SHARED_ART.items()}
 ABYSS_GROUPS = ("Abyss", "Ritual", "Fragments")
 ABYSS_ITEMS = {key: ("Ritual" if key.startswith("omen-") else
                      "Fragments" if key == "kulemaks-invitation" else "Abyss")
@@ -50,7 +52,7 @@ def _positive(value):
 def _get(group):
     endpoint = JEWELS if group == "UniqueJewels" else ENDPOINT
     url = f"{endpoint}?league={quote(LEAGUE)}&type={group}"
-    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.16"})
+    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.17"})
     with urlopen(req, timeout=12) as res:
         body = res.read(_LIMIT + 1)
     if len(body) > _LIMIT:
@@ -77,11 +79,12 @@ def heart_reference(sheet):
 
 
 def parse_quotes(sheets, catalog):
-    """Keep only traded catalogue IDs with unique art and a Divine/Chaos cross-rate."""
+    """Keep traded socketables with a verified identity and a Divine/Chaos cross-rate."""
     art = defaultdict(set)
     candidates = {}
     exchanges = []
-    for group in GROUPS:
+    groups = (*GROUPS, "Abyss") if "Abyss" in sheets and not GAZES.isdisjoint(catalog) else GROUPS
+    for group in groups:
         sheet = sheets[group]
         core = sheet["core"]
         exchange = core["rates"]["chaos"]
@@ -94,10 +97,13 @@ def parse_quotes(sheets, catalog):
             if isinstance(url, str) and url:
                 images[key] = url
                 art[url].add(key)
-        before = len(candidates)
         for line in sheet["lines"]:
             key = line["id"]
             price = line.get("primaryValue")
+            # Only the four Gazes are socketables in the Abyss feed. Bones and
+            # other Abyss items use the separate stash prices with no cutoff.
+            if (group == "Abyss") != (key in GAZES):
+                continue
             if (key not in catalog or key not in images or not _positive(price)
                     or not _positive(line.get("volumePrimaryValue"))):
                 continue
@@ -105,12 +111,18 @@ def parse_quotes(sheets, catalog):
             chaos = Decimal(str(price)) * Decimal(str(exchange))
             if key in candidates:
                 raise ValueError("Duplicate socketable quote.")
-            candidates[key] = (images[key], chaos)
-        if len(candidates) == before:
+            candidates[key] = (group, images[key], chaos)
+    # Kalguuran stash positions disambiguate these three exact pairs. Keep
+    # their distinct quotes, but reject a third ID sharing either image.
+    quotes = {}
+    verified = set()
+    for key, (group, url, chaos) in candidates.items():
+        if len(art[url]) == 1 or (group == "Runes" and frozenset(art[url]) in _RUNE_PAIRS):
+            quotes[key] = chaos
+            verified.add(group)
+    for group in groups:
+        if group not in verified:
             raise ValueError(f"No usable prices for {group}.")
-    quotes = {k: v for k, (url, v) in candidates.items() if len(art[url]) == 1}
-    if not quotes:
-        raise ValueError("No verified socketable prices.")
     return dict(provider="poe.ninja", league=LEAGUE, minimum_chaos=MINIMUM_CHAOS,
                 as_of=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 chaos_per_divine=exchanges[0],
@@ -242,10 +254,12 @@ def refresh(data, catalog):
             raise ValueError("This price feed is for " + LEAGUE + " only.")
         try:
             sheets = {group: _get(group) for group in GROUPS}
+            if not GAZES.isdisjoint(catalog):
+                sheets["Abyss"] = _get("Abyss")
             new = parse_quotes(sheets, catalog)
         except (URLError, OSError, HTTPException, ValueError, KeyError, TypeError,
                 AttributeError, ArithmeticError, RecursionError) as exc:
-            raise ValueError("Could not verify all three poe.ninja feeds. Saved prices are unchanged.") from exc
+            raise ValueError("Could not verify the socketable price feeds. Saved prices are unchanged.") from exc
         # A missing jewel reference should never invalidate the exchange feeds.
         if HEART in catalog:
             try:
@@ -256,7 +270,7 @@ def refresh(data, catalog):
                 if old.get("league") == LEAGUE and old.get("heart"):
                     new["heart"] = old["heart"]
                 new["heart_unavailable"] = True
-        # Fetch outside the ledger lock. Publish all three groups atomically.
+        # Fetch outside the ledger lock. Publish all required groups atomically.
         data.put("socket_prices", new)
         return market_data(data)
     finally:

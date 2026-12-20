@@ -32,10 +32,12 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
   };
   const icon=k=>'<svg class="uiIcon '+k+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
   const colors={currency:'#966b19',fragments:'#77716a',abyss:'#495d1b',ritual:'#8d246e',runes:'#516c96',essence:'#692362',
+    kalguuran:'#425781',soulcores:'#593f50',idols:'#3a6068',ancient:'#514872',
     delirium:'#58595e',breach:'#942070',expedition:'#59651d',inventory:'#3e6253',standard:'#474a36',quad:'#626b23',tablets:'#575556'};
   const glyphs={currency:'divine',fragments:'ancient-crisis-fragment',abyss:'preserved-cranium',ritual:'omen-of-amelioration',runes:'greater-desert-rune',
+    kalguuran:'warding-rune-of-symbiosis',soulcores:'soul-core-of-azcapa',idols:'owl-idol',ancient:'raven-touched-shard',
     delirium:'ancient-liquid-envy',essence:'perfect-essence-of-the-body',breach:'flesh-catalyst',expedition:'verisium',inventory:'wisdom',tablets:'breach-splinter'};
-  const groupedTabs=['fragments','breach','expedition'];
+  const groupedTabs=['fragments','breach','expedition',...runePages];
   const category=i=>groupedTabs.includes(i.kind)?labels[i.kind]:db.categories?.[i.id]||'Other';
   const tabColor=k=>/^#[0-9a-f]{6}$/i.test(db.tab_colors?.[k])?db.tab_colors[k]:colors[k];
   const image=id=>catalog.has(id)?'<img alt="" src="/icon/'+encodeURIComponent(id)+'">':'<span class="blank">?</span>';
@@ -148,18 +150,25 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
     $('#fix').hidden=test||!kinds.length;
     tabStats={}; const allRows=[];
     const newest=dataSet().at(-1)?.id;
-    $('#tabList').innerHTML=kinds.map(k=>{
+    const pages=kinds.filter(k=>runePages.includes(k));
+    const tabs=new Map(kinds.map(k=>{
       const items=panelRows(loc[k],k), n=items.filter(i=>!valid(i)).length;
       tabStats[k]={total:total(items),review:n};
       allRows.push(...items);
       const older=!test&&loc[k].scanId!==newest;
       const title=labels[k]+' · '+exact(total(items))+(loc[k].when?' · '+dateTitle(loc[k].fileModified||loc[k].when):'')+(older?' · Earlier reading':'');
-      return '<div class="tab'+(selected.has(k)?' enabled':'')+'" data-location="'+k+'" title="'+esc(title)+'">'+
+      return [k,'<div class="tab'+(selected.has(k)?' enabled':'')+'" data-location="'+k+'" title="'+esc(title)+'">'+
         '<button data-only="'+k+'" aria-label="Show only '+esc(stashName(k))+'">'+tabIcon(k)+
         '<span class="tabText"><b>'+esc(stashName(k))+'</b><small>'+esc(labels[k]===stashName(k)?'':labels[k])+(n?' · '+n+' to check':'')+'</small></span>'+
-        '<span class="tabAmount">'+compactDiv(total(items))+'</span></button>'+
-        '<input type="checkbox" data-tab="'+k+'" aria-label="Include '+esc(stashName(k))+'" '+(selected.has(k)?'checked':'')+'></div>';
-    }).join('');
+        '<span class="tabAmount">'+(!items.length&&runePages.includes(k)?'Empty':compactDiv(total(items)))+'</span></button>'+
+        '<input type="checkbox" data-tab="'+k+'" aria-label="Include '+esc(stashName(k))+'" '+(selected.has(k)?'checked':'')+'></div>'];
+    }));
+    // The parent is a selection shortcut only. Never add a sixth balance.
+    const balance=pages.reduce((sum,k)=>sum+tabStats[k].total,0);
+    const group='<div class="runeGroup"><button id="showRunes" title="Show all scanned RUNE pages" aria-label="Show all scanned RUNE pages">'+
+      '<b>RUNE</b><span>'+pages.length+'/'+runePages.length+' scanned</span><strong>'+compactDiv(balance)+'</strong></button>'+
+      runePages.map(k=>tabs.get(k)??'<div class="unscanned">'+tabIcon(k)+esc(labels[k])+'<small>Not scanned</small></div>').join('')+'</div>';
+    $('#tabList').innerHTML=kinds.map(k=>k===pages[0]?group:runePages.includes(k)?'':tabs.get(k)).join('');
     for(const el of $$('#tabList .tab')) {
       const color=tabColor(el.dataset.location);
       el.style.backgroundColor=color;
@@ -359,9 +368,12 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
           group.map(i=>line(i,visible.indexOf(i))).join('');
       }
     } else body=visible.map(line).join('');
+    const onlyPage=selected.size===1?[...selected][0]:null;
     const message=rows.length?'No items match these filters.':snap?
       currentRow?'No new loot in this reading.':'Open the stash after a map with Auto-scan enabled to see your loot here.':
-      !dataSet().length?'Open your stash or drop a game screenshot here.':'Select a tab to see items.';
+      !dataSet().length?'Open your stash or drop a game screenshot here.':
+      runePages.includes(onlyPage)?'No stacks found on the '+labels[onlyPage]+' page.':
+      selected.size?'The selected tabs are empty.':'Select a tab to see items.';
     $('#holdings').innerHTML='<table aria-label="'+(snap?'Snapshot items':'Holdings')+'"><thead><tr>'+headings+
       '</tr></thead><tbody>'+(body||empty(message,6))+'</tbody></table>';
     updateChoice(matches);
@@ -631,7 +643,13 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
       if(e.target.checked)selected.add(k);else selected.delete(k);
       drawTabs();
     };
-    $('#tabList').onclick=e=>{const btn=e.target.closest('[data-only]');if(btn)solo(btn.dataset.only);};
+    $('#tabList').onclick=e=>{
+      if(e.target.closest('#showRunes')){
+        selected=new Set(wholeSet().filter(k=>runePages.includes(k)));
+        clearRowSelection();drawTabs();return;
+      }
+      const btn=e.target.closest('[data-only]');if(btn)solo(btn.dataset.only);
+    };
     $('#audit').onclick=log;
     $('#filters').onclick=()=>pop($('#filters'),$('#filterPanel'));
     $('#options').onclick=()=>pop($('#options'),$('#morePanel'));

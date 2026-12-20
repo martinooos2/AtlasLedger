@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image
 
 from .reader import open_frame
+from .panels import RUNE_NAMES
 from .abyss import _ROWS as _ABYSS_ROWS
 from .delirium import _ROWS as _DELIRIUM_ROWS
 from .fragments import SQUARES as _FIXED_PAGES
@@ -46,12 +47,6 @@ _SPECIAL = {
         ((95, 168, 241, 314, 575, 648, 721, 794), range(274, 923, 81)),
         ((408, 481), (839, 920, 1004)),
         ((95, 168, 241, 314), (1004,)),
-    ),
-    "runes": _centers(
-        ((84 + 279 * j + 81 * i for j in range(3) for i in range(3)), range(350, 621, 90)),
-        ((224, 305, 386, 503, 584, 665), (710,)),
-        ((84, 174, 264, 354, 534, 624, 714, 804), (819, 909, 999)),
-        ((444,), (909, 999)),
     ),
     "ritual": _centers(
         ((309, 579), (287,)),
@@ -163,7 +158,8 @@ def scan_tab(raw: bytes | Image.Image) -> dict:
         panel = rgb if top == 215 else np.pad(rgb, ((215 - top, 0), (0, 0), (0, 0)))
         # Only the small sockets vote on page geometry. The reader also
         # checks large icons before reporting the occupied count.
-        detail = f"{kind.capitalize()} page." if kind in _FIXED_PAGES else _slots_detail(panel, kind)
+        name = RUNE_NAMES.get(kind, kind.capitalize())
+        detail = f"{name} page." if kind in _FIXED_PAGES else _slots_detail(panel, kind)
     else:
         grid = np.s_[top:top + _SIDE, 22:22 + _SIDE]
         size = _regular_grid(gray[grid])
@@ -173,7 +169,7 @@ def scan_tab(raw: bytes | Image.Image) -> dict:
         detail = _grid_detail(rgb[grid], size)
 
     return {
-        "kind": kind, "name": kind.capitalize(), "detail": detail,
+        "kind": kind, "name": RUNE_NAMES.get(kind, kind.capitalize()), "detail": detail,
         "rect": {"left": round(22 * scale), "top": round(top * scale),
                  "width": round(_SIDE * scale), "height": round(_SIDE * scale)},
     }

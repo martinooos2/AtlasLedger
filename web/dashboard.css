@@ -80,6 +80,18 @@ nav button:hover:enabled{color:white}
 #workspace .tabText b{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font:500 19px/1.1 Georgia,serif}
 #workspace .tabText small{display:block;font:400 11px/1.1 "Segoe UI",sans-serif;color:inherit;opacity:.86;margin-top:3px}
 #workspace .tabText small:empty{display:none}
+#tabList .runeGroup{grid-column:1/-1;min-width:0;background:#222933;border-block:1px solid #506679}
+#tabList #showRunes{display:flex;align-items:center;width:100%;gap:9px;padding:10px;color:#8ed0ff;background:#263743;border:0;border-radius:0}
+#tabList #showRunes:hover{background:#324958}
+#tabList #showRunes span{font-size:12px;color:#d4dfeb}
+#tabList #showRunes strong{margin-left:auto;color:#fff}
+#workspace #tabList .runeGroup .tab{height:40px}
+#workspace #tabList .runeGroup .tabAmount{display:block;font-size:13px}
+#workspace #tabList .runeGroup .tab button{gap:7px}
+#workspace #tabList .runeGroup .tabText b{font:500 14px/1.1 "Segoe UI",sans-serif;white-space:normal;overflow-wrap:anywhere;max-height:31px}
+#tabList .unscanned{display:flex;align-items:center;gap:8px;padding:7px 9px;color:#b9c3cf;font-size:13px}
+#tabList .unscanned img{opacity:.55}
+#tabList .unscanned small{margin-left:auto;white-space:nowrap}
 .tabAmount{font-size:14px;font-weight:500;margin-left:auto;white-space:nowrap}
 #workspace .sideAction{display:flex;gap:9px;align-items:center;margin:10px 0 0;padding:4px 2px;font-size:14px;font-weight:500}
 #workspace #sideHelp{display:block;border:0;margin:8px 0 0;padding:0;color:#aaa}

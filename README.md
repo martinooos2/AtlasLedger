@@ -4,7 +4,7 @@ Atlas Ledger is a local Path of Exile 2 stash and farming tracker for Windows. I
 
 [Build from source](#development) · [Package the Windows app](#portable-windows-build) · [Source layout](#source-layout) · [License](#license)
 
-Version 0.16 adds the Breach Catalysts page and the Expedition stash tab. Both support Sync, F8, imported screenshots, price refreshes and Farming comparisons. The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
+Version 0.17 adds a combined RUNE balance and separate readings for all five pages. They support Sync, F8, imported screenshots, price refreshes and Farming comparisons. The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
 
 ## Start here
 
@@ -59,7 +59,8 @@ The tracker keeps one balance per recognized layout and cannot distinguish two t
 | Abyss | 21 fixed slots covering bones, Kulemak's Invitation and eight omens. Empty sockets with dim icons are skipped |
 | Delirium | Liquid stacks, including Ancient variants, and the Simulacrum Splinter slot. Temporary crafting slots are skipped |
 | Ritual | Omen stacks. Equipment sockets excluded |
-| Runes and Essences | Selected pages and tiers. Ambiguous matches flagged |
+| RUNE | 224 fixed slots across Runes, Kalguuran Runes, Soul Cores, Idols and Ancient Augments |
+| Essences | Selected tiers. Ambiguous matches flagged |
 | Standard and Quad | Estimated occupied cells, which can include multi-cell gear |
 | Tablets | Estimated number visible on the current page. No use counts or mod valuation |
 
@@ -130,13 +131,17 @@ Choose **Stash → … → Refresh Abyss prices** to update [bones](https://poe.
 
 ### Socketables and jewels
 
-Choose **Stash → … → Refresh socket & jewel prices** to fetch [poe.ninja exchange prices](https://poe.ninja/poe2/economy/conquerors-of-wraeclast/runes) for runes, soul cores and idols in Conquerors of Wraeclast. The app requests the three exchange categories and unique jewels by league without sending scans or account details. It keeps the previous cache if a feed fails. Turn on **Use saved prices** to apply the quotes. A first refresh works even without a separate market file.
+Choose **Stash → … → Refresh socket & jewel prices** to fetch [poe.ninja exchange prices](https://poe.ninja/poe2/economy/conquerors-of-wraeclast/runes) for runes, soul cores and idols in Conquerors of Wraeclast. The app requests those three exchange categories, the Abyss feed for the four Gazes, and unique jewels by league without sending scans or account details. It keeps the previous cache if a feed fails. Turn on **Use saved prices** to apply the quotes. A first refresh works even without a separate market file.
 
 The inventory reader checks the artwork and red slot background for **Heart of the Well (Unidentified)**. Ambiguous matches need review. The **est.** marker uses the general uncorrupted [poe.ninja listing](https://poe.ninja/poe2/economy/conquerorsofwraeclast/unique-jewels/heart-of-the-well-diamond) because the source has no separate unidentified quote. A failed jewel lookup keeps any previous estimate. Manual overrides take priority.
 
 Automatic pricing includes a socketable stack worth **at least 3 Chaos** at the full quote before display rounding. Six runes at 0.5c each qualify. Two separate stacks of three do not. Smaller stacks stay visible with a **Below 3c** label. Map loot uses just the newly added quantity in each slot. A manual item price overrides this cutoff. The quote uses poe.ninja's Chaos conversion and the ledger uses your active Chaos rate to express the result in Divines.
 
-The scanner can match these icons in inventory. Stash recognition covers the main Runes layout. Other subpages have no dedicated layout reader. Reopen the Runes page and press **F8** to identify previously unknown icons. The app keeps saved scan contents intact.
+Choose **Sync → RUNE · All five pages** or select individual pages. If you have an older saved checklist, add the new pages there. Start sync, open your stash in the hideout and click each selected icon across the top of the socketable tab. Pause a second on each page. The five icons from left to right open Runes, Kalguuran Runes, Soul Cores, Idols and Ancient Augments. **F8** refreshes just the visible page.
+
+In **Stash → Tabs**, click **RUNE** for the combined balance or a page name for its stacks. The counter shows how many pages have a saved reading. A new reading replaces only that page, including when it is empty. The combined balance is a shortcut and contributes no extra value to wealth sessions. Map loot stays inventory-only.
+
+Three pairs of Ancient Runes share icons. Their dedicated positions on the Kalguuran page distinguish the pairs. Inventory matches for those icons require review. A recognized item without a traded price can be priced manually.
 
 When local rates are available, **Stash → … → Use saved prices** toggles the dated estimate. There is no background price refresh. Enter overrides in Divine Orbs per item. For example, 50 units per div means 0.02 div each. Clear an override to restore its saved rate. Unit prices also apply to test scans. Unpriced or unconfirmed items stay out of the subtotal.
 
@@ -171,7 +176,7 @@ The inventory reader uses an extra colour check on Delirium liquids. It keeps an
 | `local/map_history.json`, `local/idle.json` | Area timings and observed pause intervals |
 | `local/inventory_history.json` | Compact item and position records as older inventories rotate out of scans.json. Excludes icon signatures and stash contents |
 | `local/inventory.json` | Latest inventory reading, including scan ID, time and stacks |
-| `local/stash/<kind>.json` | Latest usable snapshot per layout. Filenames use currency, fragments, breach, expedition, abyss, delirium, ritual, runes, essence, standard, quad or tablets. A layout-only reading may have no item list |
+| `local/stash/<kind>.json` | Latest usable snapshot per layout. Filenames use currency, fragments, breach, expedition, abyss, delirium, ritual, runes, kalguuran, soulcores, idols, ancient, essence, standard, quad or tablets. A layout-only reading may have no item list |
 | `local/tabs.json`, `local/tab_colors.json` | Local labels and colors from Edit synced tabs |
 | `local/snapshots.json` | Pinned, named, edited and merged snapshots, plus deletion markers. Saved snapshots can outlast the rolling scan history |
 | `local/sync.json` | Supported layouts selected for the last sync |
@@ -218,7 +223,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -B app.py
 ```
 
-Setup downloads the [pinned TrueDiv archive](https://codeload.github.com/NatanB4/truediv/zip/14c9541ee6a0291dd43a368b8eb852f5bd30670a) and checks recognition data against [templates.sha256.json](templates.sha256.json) and [supplemental-templates.json](supplemental-templates.json). The `--forgemarks` option also fetches Forgemark and Bloodvial icons from the game CDN and verifies them against [forgemark-templates.json](forgemark-templates.json). The `--idols` option verifies three additional poe.ninja idol icons against the supplemental manifest. The `--jewels` option verifies the Heart of the Well icon from the game CDN. The four additional Abyss icons are verified from the same pinned archive. The `--fragments` option adds the three pinned poe.ninja icons for Raven's Reflection and both Triskelions. Ten other fragment icons come from the pinned archive. The resulting 552 files stay in the ignored `data/` directory. Scanning works offline after setup. Refreshing prices requires internet access.
+Setup downloads the [pinned TrueDiv archive](https://codeload.github.com/NatanB4/truediv/zip/14c9541ee6a0291dd43a368b8eb852f5bd30670a) and checks recognition data against [templates.sha256.json](templates.sha256.json) and [supplemental-templates.json](supplemental-templates.json). The `--forgemarks` option also fetches Forgemark and Bloodvial icons from the game CDN and verifies them against [forgemark-templates.json](forgemark-templates.json). The `--idols` option verifies three additional poe.ninja idol icons against the supplemental manifest. The `--jewels` option verifies the Heart of the Well icon from the game CDN. The four additional Abyss icons are verified from the same pinned archive. The `--fragments` option adds the three pinned poe.ninja icons for Raven's Reflection and both Triskelions. Ten other fragment icons come from the pinned archive. Eight additional socketable icons come from the pinned archive. The resulting 560 files stay in the ignored `data/` directory. Scanning works offline after setup. Refreshing prices requires internet access.
 
 For offline asset setup, supply the pinned archive, the 17 icons from the Forgemark manifest and the jewel, idol and fragment icons with URLs in the supplemental manifest. Use the original filenames in each folder.
 

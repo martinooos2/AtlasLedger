@@ -971,5 +971,54 @@
     "file": "0270951a73_TrialmasterKey3.png",
     "sha256": "a6f4f66be05723571129813ea704c6bb648bfcc6fd8a5395392bda16cf454d6b",
     "category": "Fragments"
+  },
+  "lesser-charging-rune": {
+    "name": "Lesser Charging Rune",
+    "file": "a766ec0a4a_WardRegenerationLesser.png",
+    "sha256": "435e192bce940ae85436b179fa6a57964867940ba687855cb39463f057de9dfa",
+    "category": "Runes"
+  },
+  "ancient-rune-of-dueling": {
+    "name": "Ancient Rune of Dueling",
+    "file": "2ffedf320b_EndgameRune2.png",
+    "sha256": "3e867b8622e31e366e65e3a67f8ca8278cb24e3965567e01621a203abd8f73ac",
+    "category": "Runes"
+  },
+  "ancient-rune-of-the-titan": {
+    "name": "Ancient Rune of the Titan",
+    "file": "2f9ef606d4_EndgameRune3.png",
+    "sha256": "cf31287863604deceb4293fbd6fba948c12bd599a45f2a835b32df9810c6d93a",
+    "category": "Runes"
+  },
+  "amanamus-gaze": {
+    "name": "Amanamu's Gaze",
+    "file": "53ba66a7d4_AmanamusGaze.png",
+    "sha256": "34564f5ab54719c6c282ddd79a8b4e01e6177a0e9720c603b7e8f13853e6bad2",
+    "category": "Abyss"
+  },
+  "tecrods-gaze": {
+    "name": "Tecrod's Gaze",
+    "file": "ef2a9355b4_TecrodsGaze.png",
+    "sha256": "1c64c4897463986ba11e44cd30102d6111299c2702f0d45d6476eb708922a096",
+    "category": "Abyss"
+  },
+  "kurgals-gaze": {
+    "name": "Kurgal's Gaze",
+    "file": "c21eb07bab_KurgalsGaze.png",
+    "sha256": "c3ff86933efcaa4a9eeebba383d8269fb5ef268fee8c7891e9cb18b98e9624db",
+    "category": "Abyss"
+  },
+  "ulamans-gaze": {
+    "name": "Ulaman's Gaze",
+    "file": "b39b0a03bc_UlamansGaze.png",
+    "sha256": "797e916efbe5ee3690705dc62208c4b37e15058748669df5433a06f8c27db9ad",
+    "category": "Abyss"
+  },
+  "soul-core-of-vizoma": {
+    "name": "Soul Core of Vizoma",
+    "file": "cd8a59740af3a93ada0c8c3d72bb5774a8ddfa696513938fc399835a67f67cd1.png",
+    "sha256": "f663c65a9ae1535feb7aa6b4d5169f00aad8a0d0aa9d682a2734a862cf03cd43",
+    "category": "SoulCores",
+    "cache": "bases"
   }
 }

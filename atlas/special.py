@@ -1,4 +1,4 @@
-"""Read the stack slots in three specialist stash layouts from one image.
+"""Read the stack slots in Ritual and Essence layouts from one image.
 
 The artwork check is independent of the slot family. This matters when an
 incomplete exchange catalogue contains a lookalike from another tier.
@@ -30,20 +30,6 @@ def _slots(kind):
         ):
             for x in centers:
                 yield x, y, 35, None
-    elif kind == "runes":
-        for row, families in enumerate((
-            ("desert", "glacial", "storm"), ("iron", "body", "mind"),
-            ("rebirth", "inspiration", "stone"), ("robust", "adept", "resolve"),
-        )):
-            for group, family in enumerate(families):
-                for col, tier in enumerate(("lesser-", "", "greater-")):
-                    yield 85 + 279 * group + 81 * col, 351 + 90 * row, 35, tier + family + "-rune"
-        for x in (224, 305, 386, 503, 584, 665):
-            yield x, 711, 35, None
-        for y in (819, 909, 999):
-            for col in range(9):
-                if y != 819 or col not in (4, 5):
-                    yield 85 + 90 * col, y, 35, None
     elif kind == "essence":
         # The two outer banks have four fixed grades per essence. Unverified
         # families are explicitly left for review. The centre has crafting slots.
@@ -102,8 +88,8 @@ def _counter(engine, cell):
     return None
 
 
-def _identify(engine, cell, kind, expected, y):
-    category = {"ritual": "Ritual", "runes": "Runes", "essence": "Essences"}[kind]
+def _identify(engine, cell, kind, expected):
+    category = {"ritual": "Ritual", "essence": "Essences"}[kind]
     item, score, _ = engine._read_occupied_cell(cell, False)
     if kind == "essence" and expected and (not item or item.id != expected):
         alt, match = engine._match_cell(cell, linear=True)
@@ -113,11 +99,6 @@ def _identify(engine, cell, kind, expected, y):
         return None, None
     if expected is not None and expected != item.id:
         return None, None
-    if kind == "runes" and y >= 819:
-        # Special runes have near-identical purple silhouettes. Require a
-        # second centre-art match rather than trusting the bright border.
-        if _rune_detail(item, cell) < 0.99:
-            return None, None
     return item, round(float(score), 4)
 
 
@@ -133,7 +114,7 @@ def _rune_detail(item, cell):
 
 
 def read_special(reader: Reader, raw: bytes | Image.Image, kind: str) -> dict:
-    """Read an open Ritual, rune or essence tab, leaving ambiguous items pending."""
+    """Read an open Ritual or essence tab, leaving ambiguous items pending."""
     start = perf_counter()
     slots = sorted(_slots(kind), key=lambda s: (s[1], s[0]))
     w, h, panel = _image(raw)
@@ -155,7 +136,7 @@ def read_special(reader: Reader, raw: bytes | Image.Image, kind: str) -> dict:
             # decorative badge on the upper-left border. Test the interior.
             if np.count_nonzero(cell[10:-6, 8:-6].max(axis=2) > 105) < 35:
                 continue
-            item, confidence = _identify(reader._reader, cell, kind, expected, y)
+            item, confidence = _identify(reader._reader, cell, kind, expected)
             # At lower resolutions adjacent digits can merge or disappear
             # despite a high OCR score. Keep the ID and ask for the count.
             count = _counter(reader._reader, cell) if h >= _MIN_COUNTER_HEIGHT else None

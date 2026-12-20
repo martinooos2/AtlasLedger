@@ -49,7 +49,7 @@ def install_icons(manifest, local_icons=None, *, idols=False, fragments=False):
         else:
             request = urllib.request.Request(url)
             if ninja:
-                request.add_header("User-Agent", "AtlasLedger/0.16")
+                request.add_header("User-Agent", "AtlasLedger/0.17")
                 request.add_header("Accept", "image/webp")
                 request.add_header("Referer", "https://poe.ninja/")
             with urllib.request.urlopen(request, timeout=30) as source:
@@ -73,7 +73,10 @@ def install_supplement(source):
         if not key.isascii() or not key.replace("-", "").isalnum():
             raise ValueError("Invalid catalogue ID.")
         name = info["file"]
-        icon = source.getinfo(f'truediv-{REV}/seed/data/cache/.cache/official_money/icons/{name}')
+        cache = info.get("cache", "official_money")
+        if cache not in ("official_money", "bases") or Path(name).name != name:
+            raise ValueError(f"Invalid cached icon for {key}")
+        icon = source.getinfo(f'truediv-{REV}/seed/data/cache/.cache/{cache}/icons/{name}')
         if icon.file_size > 512 * 1024:
             raise ValueError(f"Oversized icon {name}")
         data = source.read(icon)

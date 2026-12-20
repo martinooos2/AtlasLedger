@@ -69,7 +69,7 @@ class Scanner:
             tab["detail"] = f"{count} occupied slot{'s' if count != 1 else ''} detected."
         elif kind == "delirium":
             tab.update(read_delirium(self.reader, raw))
-        elif kind in {"ritual", "runes", "essence"}:
+        elif kind in {"ritual", "essence"}:
             tab.update(read_special(self.reader, raw, kind))
         if self.learning and tab.get("items"):
             with open_frame(raw) as image:

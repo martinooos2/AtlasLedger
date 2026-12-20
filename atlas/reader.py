@@ -23,6 +23,7 @@ import cv2
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 from .grouping import group_gear
+from .augments import SHARED_ART, SHARED_IDS
 from .ignore import mark_ignored
 from .liquids import verify_liquids
 from .essence_colour import verify_essences
@@ -277,6 +278,13 @@ class Reader:
         self._reader = InventoryReader(
             self._catalog, VisionConfig(digits_dir=digits, digit_exemplars=digits / "exemplars.npz")
         )
+        # Add aliases after building the vision index. Duplicate templates
+        # would create ties for an icon that only its fixed slot can resolve.
+        for key, source in SHARED_ART.items():
+            template = self._catalog.get(source)
+            if template and not self._catalog.get(key):
+                name = "Ancient Rune of " + key.removeprefix("ancient-rune-of-").title()
+                self._catalog.extra[key] = replace(template, id=key, name=name)
         self._skill_gem = self._catalog.get("uncut-skill-gem-20")
         self._heart = self._catalog.get("heart-of-the-well-unidentified")
         if self._heart:
@@ -320,6 +328,10 @@ class Reader:
                     return bgr[round(r*h/5):round((r+1)*h/5), round(c*w/12):round((c+1)*w/12)]
 
                 learning.annotate("inventory", items, crop, self._reader)
+            for item in items:
+                if item["id"] in SHARED_IDS:
+                    item.update(id=None, name="Unknown", quantity=None, pending=True,
+                                review_reason="Two Ancient Runes share this icon. Check the item name.")
             if self._heart:
                 # Even a learned icon cannot establish the identification state.
                 _verify_hearts(bgr, items, self._heart, self._heart_template)

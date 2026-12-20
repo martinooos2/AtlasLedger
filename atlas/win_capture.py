@@ -9,6 +9,8 @@ import sys
 
 from PIL import Image
 
+from .panels import RUNE_PAGES
+
 
 class CaptureError(RuntimeError):
     """The game window could not be captured safely."""
@@ -33,6 +35,7 @@ _CLIENTS = {
 _F8, _LEFT, _RIGHT, _LBUTTON = 0x77, 0x25, 0x27, 0x01
 FRAGMENT_BUTTON = frozenset({"fragments"})
 CATALYST_BUTTON = frozenset({"breach"})
+_SOCKET_BUTTONS = tuple(zip((244, 327, 410, 492, 575), RUNE_PAGES, strict=True))
 _SRCCOPY = 0x00CC0020
 _CAPTUREBLT = 0x40000000
 _QUERY_LIMITED_INFORMATION = 0x1000
@@ -209,17 +212,22 @@ def _tab_click(api, token):
     x, y = cursor.x - token.left, cursor.y - token.top
     if 0 <= x <= round(880 * scale) and round(120 * scale) <= y <= round(212 * scale):
         return True
-    # Inner buttons start at y=193 or 240 depending on the tab rows. Their
-    # upper part overlaps the strip. Below it, keep only the layouts whose
-    # button covers this press, then confirm the settled panel in LiveCapture.
-    if round(212 * scale) < y <= round(287 * scale):
-        candidates = frozenset()
+    # One row of stash labels shifts inner buttons up by 47px. The two
+    # possible ranges overlap both each other and the ordinary strip.
+    # LiveCapture checks the settled page before allowing any item read.
+    if not round(212 * scale) < y <= round(293 * scale):
+        return False
+    candidates = frozenset()
+    if y <= round(287 * scale):
         if round(111 * scale) <= x <= round(325 * scale):
             candidates |= FRAGMENT_BUTTON
         if round(225 * scale) <= x <= round(438 * scale):
             candidates |= CATALYST_BUTTON
-        return candidates or False
-    return False
+    for left, kind in _SOCKET_BUTTONS:
+        if round(left * scale) <= x <= round((left + 69) * scale):
+            candidates |= {kind}
+            break
+    return candidates or False
 
 
 class GameWindow:

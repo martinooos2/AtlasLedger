@@ -169,10 +169,12 @@ class GameWindowTests(unittest.TestCase):
                      (661, 140, False), (200, 125, True), (660, 159, True),
                      # Inner Fragments button in a one- or two-row stash.
                      (100, 160, wc.FRAGMENT_BUTTON), (163, 197, wc.FRAGMENT_BUTTON),
-                     # Left of Catalysts overlaps Fragments. Right of it is Wombgifts.
-                     (200, 197, wc.FRAGMENT_BUTTON | wc.CATALYST_BUTTON),
-                     (260, 160, wc.CATALYST_BUTTON), (320, 197, wc.CATALYST_BUTTON),
-                     (338, 197, False), (163, 216, False), (260, 216, False))
+                     # Inner button positions overlap across tab types.
+                     (200, 197, wc.FRAGMENT_BUTTON | wc.CATALYST_BUTTON | {"runes"}),
+                     (260, 160, wc.CATALYST_BUTTON | {"kalguuran"}),
+                     (320, 197, wc.CATALYST_BUTTON | {"soulcores"}),
+                     (338, 197, frozenset({"soulcores"})), (163, 216, False),
+                     (260, 216, frozenset({"kalguuran"})), (260, 221, False))
         for x, y, valid in positions:
             held = False
             self.assertFalse(self.game.nav_down())
@@ -181,6 +183,32 @@ class GameWindowTests(unittest.TestCase):
             x, y = 110, 125
             self.assertEqual(self.game.nav_down(), valid, "Dragging into a tab cannot trigger a scan")
         self.assertEqual(self.api.GetCursorPos.call_count, len(positions))
+        self.api.GetDC.assert_not_called()
+
+    def test_socket_page_buttons_with_one_or_two_rows_of_stash_labels(self):
+        def position(ref):
+            ref._obj.x = token.left + round(x * scale)
+            ref._obj.y = token.top + round(y * scale)
+            return True
+
+        self.api.GetCursorPos.side_effect = position
+        pages = ((278, "runes"), (361, "kalguuran"), (445, "soulcores"),
+                 (527, "idols"), (610, "ancient"))
+        for height in (720, 1080, 1440, 1600, 2160):
+            token = replace(self.token, width=height*2, height=height)
+            scale = height / 1440
+            for x, page in pages:
+                # With a single row, the top overlaps the general tab strip.
+                for y in (211, 228, 258, 291):
+                    with self.subTest(height=height, page=page, y=y):
+                        gesture = wc._tab_click(self.api, token)
+                        if y == 211:
+                            self.assertIs(gesture, True)
+                        else:
+                            self.assertIsInstance(gesture, frozenset)
+                            self.assertEqual(gesture - {"fragments", "breach"}, {page})
+            for x, y in ((485, 258), (568, 258), (650, 258), (527, 298)):
+                self.assertFalse(wc._tab_click(self.api, token))
         self.api.GetDC.assert_not_called()
 
     def test_press_in_an_overlay_does_not_count_as_a_tab_click(self):

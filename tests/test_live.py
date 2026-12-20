@@ -461,6 +461,29 @@ class LiveTests(TestCase):
         self.assertEqual(self.data.read("stash/breach", {})["method"], "Auto")
         self.assertEqual(self.live.status()["sync"]["phase"], "done")
 
+    def test_socket_buttons_only_advance_the_page_visible_after_settling(self):
+        pages = ["runes", "kalguuran", "soulcores", "idols", "ancient"]
+        self.live.sync({"action": "start", "targets": pages})
+        self.scanner.scan_stash.side_effect = None
+        with patch("atlas.live.scan_tab") as layout:
+            for index, kind in enumerate(pages):
+                button = frozenset({kind})
+                layout.return_value = {"kind": pages[index-1]}
+                self.tap(button)
+                self.assertTrue(self.live._jobs.empty())
+                self.assertEqual(self.live.status()["sync"]["completed"], pages[:index])
+                layout.return_value = {"kind": kind}
+                self.scanner.scan_stash.return_value = dict(
+                    id=str(index), tab=dict(kind=kind, name=kind.capitalize(), items=[]))
+                self.tap(button)
+                self.finish()
+                self.assertEqual(self.live.status()["sync"]["completed"], pages[:index+1])
+        self.assertEqual(self.live.status()["sync"]["phase"], "done")
+        self.assertEqual(self.scanner.scan_stash.call_count, len(pages))
+        self.scanner.scan.assert_not_called()
+        for index, kind in enumerate(pages):
+            self.assertEqual(self.data.read("stash/" + kind, {})["scan_id"], str(index))
+
     def test_fragment_button_cancelled_on_departure_before_settling(self):
         self.live.set_auto(True)
         self.window.nav = FRAGMENT_BUTTON

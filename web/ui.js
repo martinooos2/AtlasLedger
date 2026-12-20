@@ -6,7 +6,9 @@ const num = (x, decimals=4) => x == null ? '—' : x.toLocaleString('en-US',{max
 const date = s => new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const amount = x => num(x) + ' <small>div</small>';
 const signed = n => (n>0?'+':'')+num(n);
-const labels = {inventory:'Inventory',currency:'Currency',fragments:'Fragments',abyss:'Abyss',delirium:'Delirium',ritual:'Ritual',runes:'Runes',essence:'Essence',breach:'Breach',expedition:'Expedition',tablets:'Tablets',quad:'Quad',standard:'Standard'};
+const runeNames = {runes:'Runes',kalguuran:'Kalguuran Runes',soulcores:'Soul Cores',idols:'Idols',ancient:'Ancient Augments'};
+const runePages = Object.keys(runeNames);
+const labels = {inventory:'Inventory',currency:'Currency',fragments:'Fragments',abyss:'Abyss',delirium:'Delirium',ritual:'Ritual',...runeNames,essence:'Essence',breach:'Breach',expedition:'Expedition',tablets:'Tablets',quad:'Quad',standard:'Standard'};
 const token = $('meta[name=atlas]').content;
 let db, prices, catalog, selected = new Set(), toastTimeout;
 let pair = [null,null], excluded=new Set(), saving=false, saved=false, busy=0, previewSeq=0, timer, startTime, importBusy=false;
@@ -229,7 +231,7 @@ async function importFiles(input,watching=false) {
     if(current()==='history') {refreshWealth(); refreshActivity();}
   }
   importBusy=false;button.disabled=false; button.textContent='＋ Import scans';
-  notify(errors.length?errors.length+' failed. '+errors[0]:'Done · Imported '+files.length+' scans. No session was logged.',!!errors.length);
+  notify(errors.length?errors.length+' failed. '+errors[0]:'Done · Imported '+files.length+' scan'+(files.length===1?'':'s')+'. No session was logged.',!!errors.length);
   return errors;
 }
 function gameCapture() {
@@ -253,20 +255,30 @@ function gameCapture() {
   syncButton.onclick=()=>{
     const batch=db.capture.sync;
     if(batch.phase==='active') {sync({action:'cancel'});return;}
+    const choice=k=>'<label class="syncChoice"><input type="checkbox" data-sync-kind="'+k+'" '+(batch.targets.includes(k)?'checked':'')+'>'+
+      '<strong>'+esc(stashName(k))+'</strong><small>'+esc(k==='breach'?'Catalysts':stashName(k)===labels[k]?'':labels[k])+'</small></label>';
     modal('Sync affinity tabs',
-      '<p>Choose the tabs in your affinity folder. Atlas Ledger recognizes their layouts regardless of tab colour. Your selection is saved for next time.</p>'+
-      possible.map(k=>'<label class="syncChoice"><input type="checkbox" data-sync-kind="'+k+'" '+(batch.targets.includes(k)?'checked':'')+'>'+
-        '<strong>'+esc(stashName(k))+'</strong><small>'+esc(k==='breach'?'Breach · Catalysts':labels[k])+'</small></label>').join('')+
-      '<p>Click Start sync, then focus PoE 2 in your hideout. Click each tab or tap ← / → and pause one second per tab. Automatic reads wait for the game log (Client.txt) to confirm your hideout. F8 always reads the visible stash tab manually.</p>'+
-      '<p>Sync reads stash tabs only. Inventory scans pause until Sync finishes or you cancel. Your previous Auto-scan setting is then restored. Standard, quad and tablet layouts have no item values.</p>'+
+      '<p>Pick the pages to scan. Your selection is saved for next time. Tab colours can vary.</p>'+
+      '<div class="syncGrid">'+possible.filter(k=>!runePages.includes(k)).map(choice).join('')+'</div>'+
+      '<label class="syncChoice runeToggle"><input type="checkbox" id="syncRunes"><strong>RUNE · All five pages</strong><small id="runeCount"></small></label>'+
+      '<div class="syncGrid">'+runePages.map(choice).join('')+'</div>'+
+      '<p>Start sync, then open your stash in the hideout. Click each chosen tab and each selected icon inside RUNE. Pause one second on each page, even if it is empty.</p>'+
+      '<p>Auto-scan waits for Client.txt to confirm your hideout. Inventory tracking pauses during Sync. F8 reads only the visible stash page.</p>'+
       '<div class="actions spread"><span class="muted" id="syncSelection"></span><button class="primary" id="syncStart">Start sync</button></div>');
     const selectedTabs=()=>$$('[data-sync-kind]:checked').map(el=>el.dataset.syncKind);
     const count=()=>{
-      const n=selectedTabs().length;
+      const checked=selectedTabs(), n=checked.length, runes=checked.filter(k=>runePages.includes(k)).length;
+      $('#syncRunes').checked=runes===runePages.length;
+      $('#syncRunes').indeterminate=runes>0&&runes<runePages.length;
+      $('#runeCount').textContent=runes+' / '+runePages.length;
       $('#syncStart').disabled=n===0;
       $('#syncSelection').textContent=n+' selected';
     };
     $$('[data-sync-kind]').forEach(el=>el.onchange=count);
+    $('#syncRunes').onchange=e=>{
+      for(const el of $$('[data-sync-kind]')) if(runePages.includes(el.dataset.syncKind)) el.checked=e.target.checked;
+      count();
+    };
     count();
     $('#syncStart').onclick=()=>sync({action:'start',targets:selectedTabs()});
   };
@@ -865,6 +877,7 @@ function wire() {
     '<p>Select <b>Fragments</b>, <b>Breach</b> or <b>Expedition</b> in Sync, or press F8 with the tab open. In Fragments, open the <b>Fragments</b> page. Tablets and Trials are excluded. In Breach, open <b>Catalysts</b>. This includes regular and refined catalysts and the three slots above them. Wombgifts are excluded.</p>'+
     '<p>Under <b>Stash → …</b>, choose <b>Refresh Fragments + Breach prices</b> to update both tabs together. Choose <b>Refresh Expedition prices</b> for Expedition and Verisium items.</p>'+
     '<p>Choose <b>Stash → … → Refresh Abyss prices</b> to check prices for bones, omens and Kulemak’s Invitation. Open your Abyss tab and press F8 to update the quantities. Click an unpriced item’s price cell to set a manual value.</p>'+
+    '<p>In <b>Sync</b>, select <b>RUNE · All five pages</b> and click each icon across the top of the in-game tab. Pause one second on each. In <b>Stash → Tabs</b>, click RUNE for the combined balance or a page name to see just that page. Scanning an empty page clears only that page.</p>'+
     '<p>Choose <b>Stash → … → Refresh socket &amp; jewel prices</b> to update quotes. '+esc(heartHint)+' Enable <b>Use saved prices</b> to apply them. Each socketable stack needs to be worth at least 3 Chaos before grouping. Smaller stacks stay visible in Tabs for price overrides and are excluded from totals, sales and exports. A manual item price includes every stack of that item.</p>'+
     '<h3>3 · Review your loot and wealth</h3><p>Open your stash within ten minutes of returning to the hideout. Sessions groups repeated visits to each map and ranks your biggest drops. Click a drop to see the snapshot. Map loot groups readings by map, including Expedition logbooks. All inventory scans includes repeats, deposits and unlinked visits. The app remembers your view.</p>'+
     '<p>The desktop app uses local game area times and the Windows idle timer. Tracking settings controls the idle threshold and supplies excluded from map loot. With no game log, timings are estimates. Waystones and tablets never incur automatic costs. Auto-scan controls panel capture. Exit stops tracking.</p>'+
