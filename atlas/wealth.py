@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 from .ledger import preview
 from .scans import LocalData, _latest_tabs
-from .socket_prices import market_data
+from .socket_prices import HEART, market_data
 
 
 TAB_ORDER = ("currency", "tablets", "ritual", "runes", "essence", "delirium", "standard", "quad")
@@ -98,7 +98,11 @@ def _rates(data):
                 rates.minimums[key] = sockets["minimums"][key]
             else:
                 rates.pop(key, None)
-    for key, quantity in CHAOS_QUOTES.items():
+    quotes = dict(CHAOS_QUOTES)
+    if sockets and sockets.get("heart"):
+        quotes[HEART] = sockets["heart"]["chaos"]
+        provider += " · Heart of the Well (generic estimate) " + sockets["heart"]["as_of"]
+    for key, quantity in quotes.items():
         if key not in overrides:
             if rates.get("chaos", 0) > 0:
                 rates[key] = quantity * rates["chaos"]

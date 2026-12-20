@@ -859,5 +859,12 @@
     "sha256": "f9db9ec29b001c8464d8c93a2cc351501090e9d40732129daa265212d01f6d80",
     "category": "Ritual",
     "url": "https://assets.poe.ninja/poe2/items/soulcore/azmerisocketablepanther.webp"
+  },
+  "heart-of-the-well-unidentified": {
+    "name": "Heart of the Well (Unidentified)",
+    "file": "ApostatesHeart.png",
+    "sha256": "7a232a82bd21268c87b44d95f30309afed76cad374ae47071123385ca91ff6d5",
+    "category": "Unique Jewels",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL1VuaXF1ZXMvQXBvc3RhdGVzSGVhcnQiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/cc73484d32/ApostatesHeart.png"
   }
 }

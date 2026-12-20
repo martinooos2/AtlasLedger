@@ -1,5 +1,6 @@
 """Foreground stash and inventory scans. Only readings go to local storage."""
 from queue import Empty, Full, Queue
+from datetime import datetime, timezone
 from threading import Event, Lock, Thread
 from time import monotonic
 
@@ -30,12 +31,13 @@ class LiveCapture:
         self._threads = []
         self._generation = 0
         self._restore_auto = False
+        self._sync_home = None
         targets = data.read("sync", list(SYNC_TABS))
         if not self._valid_targets(targets):
             targets = list(SYNC_TABS)
         auto = self.window.available and data.read("auto_scan", auto_default) is True
         self._status = dict(available=self.window.available, auto=auto, active=False,
-                            hideout=None, scanning=False,
+                            hideout=None, scanning=False, inventory_check=None,
                             sync=dict(phase="idle", targets=targets, completed=[]),
                             state="idle", message="", count=0, last_id=None, revision=0)
         self._pending = None
@@ -63,6 +65,12 @@ class LiveCapture:
     def status(self):
         with self._lock:
             return self._status.copy()
+
+    def _inventory_check(self, text):
+        """Last meaningful result, retained across Alt-Tab. Called under the status lock."""
+        check = self._status["inventory_check"]
+        if not check or check["text"] != text:
+            self._update(inventory_check=dict(text=text, when=datetime.now(timezone.utc).isoformat()))
 
     def _update(self, **fields):
         # Called with the status lock held. Idle polling doesn't trigger UI redraws.
@@ -110,6 +118,7 @@ class LiveCapture:
                 targets = list(payload["targets"])
                 self.data.put("sync", targets)
                 self._restore_auto = self._status["auto"]
+                self._sync_home = self._hideout_pid
                 self._generation += 1
                 self._update(auto=True, state="waiting", message="Waiting for your first tab",
                              sync=dict(phase="active", targets=targets, completed=[]))
@@ -150,6 +159,23 @@ class LiveCapture:
         except (OSError, ValueError):
             area = None
         verified = pid if area is True else None
+        batch = self._status["sync"]
+        if batch["phase"] == "active":
+            if verified:
+                self._sync_home = verified
+            elif area is False and self._sync_home == pid:
+                # Leaving with an unfinished checklist must not suspend the
+                # inventory watcher on every subsequent return.
+                self._generation += 1
+                self._sync_home = None
+                self._update(auto=self._restore_auto, state="idle",
+                             message="Sync stopped on departure. Scanned tabs are saved.",
+                             sync=dict(batch, phase="idle", completed=[]))
+        if pid and self._status["auto"] and self._status["active"]:
+            if area is None:
+                self._inventory_check("Waiting for Client.txt to confirm this game instance.")
+            elif verified and verified != self._hideout_pid:
+                self._inventory_check("Hideout confirmed. Waiting for the stash title.")
         if self._hideout_pid is not None and verified != self._hideout_pid:
             self._generation += 1
             self._last_inventory = None
@@ -285,9 +311,11 @@ class LiveCapture:
         try:
             with self.window.grab(token, header_box(token)) as title:
                 visible = is_open(title)
-        except CaptureError:
+        except CaptureError as exc:
             # Loading screens can return a black patch. Never infer a close
             # from a missing or obstructed capture.
+            with self._lock:
+                self._inventory_check(str(exc))
             return
         if not visible:
             if watch.pending is not None:
@@ -305,6 +333,8 @@ class LiveCapture:
                 self._queue(frame, _OPEN, generation)
             else:
                 frame.close()
+                with self._lock:
+                    self._inventory_check("Stash detected. Waiting for a clear inventory grid.")
             return
         with self.window.grab(token, grid_box(token)) as grid:
             if not watch.observe(grid, token, now):
@@ -388,6 +418,7 @@ class LiveCapture:
                 self.data.append(capture)
                 if not stash_only:
                     self._last_inventory = capture["inventory"]
+                    self._inventory_check(method + " saved · " + str(len(capture["inventory"]["items"])) + " inventory entries.")
                 self._advance(tab, generation)
                 self._update(state="ok", message="Done · " + label,
                              last_id=capture["id"], count=self._status["count"] + 1)
@@ -405,4 +436,6 @@ class LiveCapture:
             if self._valid(method, generation):
                 if method == _OPEN:
                     self._retry.set()
+                if method in (_OPEN, _DUMP):
+                    self._inventory_check(method + " · " + error)
                 self._update(state="error", message=method + " · " + error)

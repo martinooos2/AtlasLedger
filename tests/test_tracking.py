@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
+from atlas.maplog import _runs
 from atlas.scans import LocalData
 from atlas.snapshots import Snapshots
 from atlas.tracking import Tracking, clean_settings
@@ -16,6 +17,10 @@ CATALOG = {"chaos": "Chaos Orb", "divine": "Divine Orb", "wisdom": "Scroll of Wi
 
 def iso(seconds):
     return (START + timedelta(seconds=seconds)).isoformat()
+
+
+def area(at, name, seed=1, client="123"):
+    return START + timedelta(seconds=at), client, name, str(seed)
 
 
 def capture(at, method="Stash open", **stacks):
@@ -62,6 +67,28 @@ class TrackingTests(unittest.TestCase):
     def activity(self):
         return self.tracker.activity(self.shots)
 
+    def test_recover_stagnant_basin_from_saved_scans_after_upgrade(self):
+        old = _runs([area(10, "MapStronghold"), area(90, "HideoutLimestone")])
+        scans = [capture(95, divine=1), capture(104, "After dump"),
+                 capture(310, chaos=8), capture(320, "After dump"),
+                 capture(560, divine=2), capture(570, "After dump")]
+        self.data.put("map_history", dict(since=iso(0), maps={r["id"]: r for r in old}))
+        self.data.put("scans", scans)
+        self.log.state.return_value["maps"] = old
+        self.assertTrue(self.rows()["310"]["unlinked"])
+        self.restart()
+        self.log.state.return_value["maps"] = _runs([
+            area(10, "MapStronghold"), area(90, "HideoutLimestone"),
+            area(120, "ExpeditionLogBook_Basin", 41), area(300, "HideoutLimestone"),
+            area(330, "ExpeditionLogBook_Basin", 42), area(550, "HideoutLimestone")])
+        rows = self.rows()
+        self.assertEqual([s["map_name"] for s in rows.values() if s["map_loot"]],
+                         ["Stagnant Basin", "Stagnant Basin", "Stronghold"])
+        self.assertEqual(rows["310"]["inventory_div"], .08)
+        self.assertEqual(rows["560"]["seconds"], 220)
+        self.assertEqual(self.activity()["sessions"][0]["maps"], 3)
+        self.assertEqual(self.data.read("scans", []), scans)
+
     def test_visit_repeats_reentry_no_automatic_cost(self):
         self.log.state.return_value["maps"] = [run("Mire", (10, 100), (170, 240))]
         self.data.put("scans", [
@@ -93,6 +120,62 @@ class TrackingTests(unittest.TestCase):
         self.assertEqual(rows["122"]["map_name"], "Slick")
         for key in ("85", "301"):
             self.assertFalse(rows[key].get("map_ids"))
+
+    def test_second_and_third_map_link_via_town_and_side_area_without_charging_wait(self):
+        self.log.state.return_value["maps"] = _runs([
+            area(10, "MapMire"), area(50, "HideoutCanal"),
+            area(90, "MapMire", 2), area(170, "G_Endgame_Town"), area(195, "HideoutCanal"),
+            area(520, "MapSlick", 3), area(600, "Abyss_Depths3"), area(710, "PlayerAtlasHideout")])
+        self.data.put("scans", [
+            capture(51, divine=1), capture(58, "After dump"),
+            capture(490, divine=2), capture(495, "After dump"), capture(500, divine=15),
+            capture(503, "After dump"), capture(718, divine=3), capture(721, "After dump")])
+        self.now(725)
+        rows = self.rows()
+        self.assertEqual([r["id"] for r in rows.values() if r["map_loot"]], ["718", "490", "51"])
+        self.assertTrue(rows["500"]["unlinked"])
+        self.assertEqual(rows["490"]["map_ids"], ["MapMire-2"])
+        self.assertEqual(rows["718"]["map_ids"], ["MapSlick-3"])
+        session, = self.activity()["sessions"]
+        self.assertEqual((session["maps"], session["net_div"], session["seconds"]), (3, 6, 200))
+
+    def test_delayed_first_open_survives_restart_but_transfers_do_not_link(self):
+        self.log.state.return_value["maps"] = _runs([
+            area(10, "MapBog"), area(50, "G_Endgame_Town"), area(100, "HideoutCanal")])
+        self.data.put("scans", [capture(700, divine=2), capture(703, divine=10)])
+        self.now(710)
+        self.restart()
+        rows = self.rows()
+        self.assertEqual(rows["700"]["map_ids"], ["MapBog-1"])
+        self.assertEqual(rows["700"]["revenue_div"], 2)
+        self.assertTrue(rows["703"]["unlinked"])
+
+    def test_delayed_first_open_expires_at_ten_minutes(self):
+        self.log.state.return_value["maps"] = _runs([area(10, "MapBog"), area(50, "HideoutCanal")])
+        self.data.put("scans", [capture(651, divine=2)])
+        self.now(660)
+        self.assertTrue(self.rows()["651"]["unlinked"])
+
+    def test_intermediate_zone_cannot_link_a_stale_map_or_another_client(self):
+        for transition in [
+                [area(60, "Town"), area(361, "HideoutCanal")],
+                [area(60, "Town"), area(75, "HideoutCanal", client="456")],
+                [area(60, "Town"), area(75, "MapSlick"), area(80, "HideoutCanal")]]:
+            with self.subTest(transition=transition):
+                maps = _runs([area(10, "MapBog"), *transition])
+                self.assertEqual(maps[0]["returns"], [])
+                self.assertEqual(maps[0]["seconds"], 50)
+                if len(maps) > 1:
+                    self.assertEqual(maps[1]["returns"], [iso(80)])
+
+    def test_hideout_departure_invalidates_an_unused_return(self):
+        for transition in [area(75, "Town"), area(75, "HideoutCanal", client="456")]:
+            with self.subTest(transition=transition):
+                self.log.state.return_value["maps"] = _runs([
+                    area(10, "MapBog"), area(50, "HideoutCanal"), transition, area(80, "HideoutOther")])
+                self.data.put("scans", [capture(85, divine=2)])
+                self.now(90)
+                self.assertTrue(self.rows()["85"]["unlinked"])
 
     def test_dump_closes_loot_until_a_real_map_return(self):
         self.log.state.return_value["maps"] = [run("Mire", (10, 55))]

@@ -105,6 +105,8 @@ if __name__ == '__main__':
                         help='Use the original CDN filenames from a local folder instead of downloading icons.')
     parser.add_argument('--idols', action='store_true', help='Fetch additional pinned idol icons from poe.ninja.')
     parser.add_argument('--idol-dir', type=Path, metavar='FOLDER', help='Use cached poe.ninja idol icons.')
+    parser.add_argument('--jewels', action='store_true', help='Fetch pinned unique jewel icons from the game CDN.')
+    parser.add_argument('--jewel-dir', type=Path, metavar='FOLDER', help='Use cached unique jewel icons.')
     args = parser.parse_args()
     if args.archive:
         install(args.archive)
@@ -119,6 +121,10 @@ if __name__ == '__main__':
             install(tmp)
     if args.forgemarks or args.forgemark_dir is not None:
         install_forgemarks(args.forgemark_dir)
+    extra = json.loads(SUPPLEMENT.read_text(encoding="utf-8"))
     if args.idols or args.idol_dir is not None:
-        extra = json.loads(SUPPLEMENT.read_text(encoding="utf-8"))
-        install_icons({k: v for k, v in extra.items() if "url" in v}, args.idol_dir, idols=True)
+        install_icons({k: v for k, v in extra.items() if "url" in v and v["file"].endswith(".webp")},
+                      args.idol_dir, idols=True)
+    if args.jewels or args.jewel_dir is not None:
+        install_icons({k: v for k, v in extra.items() if "url" in v and v["category"] == "Unique Jewels"},
+                      args.jewel_dir)

@@ -16,7 +16,7 @@ BUILD = ROOT / "build" / "portable"
 NAME = "Atlas Ledger"
 EXAMPLES = ("calibration", "loot_test", "grotto_test", "fortress_test",
             "mire_test", "crop_test", "market", "tabs")
-GUIDE = """Atlas Ledger 0.12   |   Windows
+GUIDE = """Atlas Ledger 0.13   |   Windows
 
 Open and exit
 
@@ -29,6 +29,13 @@ clock. Click the up arrow if Windows hides it.
 Click the compass to reopen the dashboard, or right-click it and choose
 Open Atlas Ledger. To stop the app use Exit in the dashboard or right-click
 the compass and choose Exit Atlas Ledger.
+
+Updating an existing installation
+
+Use Exit in each running copy. Extract the release into a new folder.
+Copy your old local folder into it, keeping the new market.json and
+socket_prices.json when prompted. Custom prices are saved in prices.json.
+Keep the original folder as a backup. Run only one copy at a time.
 
 Set up your stash
 
@@ -56,11 +63,15 @@ The … menu at the end of the toolbar includes Import scans, Watch folder,
 Export selected CSV and Use saved prices. Sell prepares a local list
 you can copy or download. Nothing is posted to the game.
 
-Use Stash > … > Refresh socket prices to update poe.ninja prices for
+Use Stash > … > Refresh socket & jewel prices to update poe.ninja prices for
 runes, soul cores and idols in Conquerors of Wraeclast. Enable Use saved
 prices. Each stack needs to be worth at least 3 Chaos before grouping.
 A manual item price overrides this cutoff. Open the main Runes page and
 press F8 to update old readings. Other socketable subpages are unsupported.
+
+The Heart of the Well estimate uses the general uncorrupted poe.ninja
+price. There is no separate quote for unidentified copies. Check the icon
+and red slot background. Uncertain matches need manual review.
 
 Wealth uses current rates for recorded holdings. Choose Growth, Total or
 Hourly. Pick a period ending at the latest reading or an active session.
@@ -77,7 +88,8 @@ open the stash with inventory visible. Deposit your loot and leave the
 stash open about a second. The app saves the remaining inventory for
 comparison on your next visit. Closing too quickly can miss a change.
 
-Stash > Snapshots opens on Map loot. Select a timestamp and value on the
+Stash > Snapshots remembers your view. Map loot groups readings by map.
+View counts appear above the list. Select a timestamp and value on the
 left to see the items. Choose All inventory scans for repeats and readings
 after unloading, or Changes only for increases and decreases. No manual
 session or F8 is needed. Opening the stash triggers the inventory scan.
@@ -99,7 +111,9 @@ toolbar's … menu.
 Automatic sessions and biggest drops
 
 The desktop app uses local PoE 2 area log entries to identify maps. Open
-the stash within three minutes of returning to your hideout. Repeated
+the stash within ten minutes of returning to your hideout. Expedition
+logbooks and boss islands count as maps. Earlier inventory scans can be
+linked when the area transitions are still in the recent game log. Repeated
 readings share one map snapshot. Choose Sessions to inspect your maps and
 biggest drops. Click a ranked stack to open its snapshot. All time covers
 available map history. There is no automatic charge for running a map.
@@ -196,7 +210,7 @@ def main():
         parser.error(f"{dest} already exists. Use --out with a new parent to protect any saved sessions.")
     assets = ("web", "data", "supplemental-templates.json", "forgemark-templates.json")
     if not (ROOT / "data/cache/catalog.json").is_file():
-        parser.error("Install recognition data with setup_data.py --forgemarks --idols first.")
+        parser.error("Install recognition data with setup_data.py --forgemarks --idols --jewels first.")
     BUILD.mkdir(parents=True, exist_ok=True)
     icon = BUILD / "atlas.ico"
     build_icon(icon)

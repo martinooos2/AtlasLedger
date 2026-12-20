@@ -1,4 +1,4 @@
-"""On-demand PoE 2 socketable quotes. Only the public league and type leave the app."""
+"""On-demand PoE 2 socketable quotes and a separate unique jewel reference."""
 from collections import defaultdict
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_CEILING
@@ -14,6 +14,8 @@ from http.client import HTTPException
 LEAGUE = "Conquerors of Wraeclast"
 GROUPS = ("Runes", "SoulCores", "Idols")
 ENDPOINT = "https://poe.ninja/poe2/api/economy/exchange/current/overview"
+JEWELS = "https://poe.ninja/poe2/api/economy/stash/current/item/overview"
+HEART = "heart-of-the-well-unidentified"
 MINIMUM_CHAOS = 3
 _LIMIT = 2 * 1024 * 1024
 _refreshing = Lock()
@@ -24,13 +26,32 @@ def _positive(value):
 
 
 def _get(group):
-    url = f"{ENDPOINT}?league={quote(LEAGUE)}&type={group}"
-    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.12"})
+    endpoint = JEWELS if group == "UniqueJewels" else ENDPOINT
+    url = f"{endpoint}?league={quote(LEAGUE)}&type={group}"
+    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.13"})
     with urlopen(req, timeout=12) as res:
         body = res.read(_LIMIT + 1)
     if len(body) > _LIMIT:
         raise ValueError("Oversized exchange reply.")
     return json.loads(body)
+
+
+def heart_reference(sheet):
+    """poe.ninja currently publishes one generic, uncorrupted Diamond price."""
+    core = sheet["core"]
+    conversion = core["rates"]["chaos"]
+    if core["primary"] != "divine" or not _positive(conversion):
+        raise ValueError("No current Chaos rate.")
+    matches = [i for i in sheet["lines"] if i.get("name") == "Heart of the Well"
+               and i.get("detailsId") == "heart-of-the-well-diamond" and i.get("baseType") == "Diamond"
+               and i.get("corrupted") is False and not i.get("variant") and "identified" not in i]
+    if (len(matches) != 1 or not _positive(matches[0].get("primaryValue"))
+            or not _positive(matches[0].get("listingCount"))):
+        raise ValueError("No unambiguous Heart of the Well reference.")
+    divine = matches[0]["primaryValue"]
+    return dict(id=HEART, provider="poe.ninja", scope="generic", divine=divine,
+                chaos=float(Decimal(str(divine)) * Decimal(str(conversion))),
+                as_of=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
 
 
 def parse_quotes(sheets, catalog):
@@ -102,6 +123,16 @@ def refresh(data, catalog):
         except (URLError, OSError, HTTPException, ValueError, KeyError, TypeError,
                 AttributeError, ArithmeticError, RecursionError) as exc:
             raise ValueError("Could not verify all three poe.ninja feeds. Saved prices are unchanged.") from exc
+        # A missing jewel reference should never invalidate the exchange feeds.
+        if HEART in catalog:
+            try:
+                new["heart"] = heart_reference(_get("UniqueJewels"))
+            except (URLError, OSError, HTTPException, ValueError, KeyError, TypeError,
+                    AttributeError, ArithmeticError, RecursionError):
+                old = data.read("socket_prices", {})
+                if old.get("league") == LEAGUE and old.get("heart"):
+                    new["heart"] = old["heart"]
+                new["heart_unavailable"] = True
         # Fetch outside the ledger lock. Publish all three groups atomically.
         data.put("socket_prices", new)
         return market_data(data)

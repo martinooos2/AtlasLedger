@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 from atlas.scans import LocalData
 from atlas.snapshots import Snapshots
-from atlas.socket_prices import GROUPS, LEAGUE, market_data, parse_quotes, refresh
+from atlas.socket_prices import (GROUPS, HEART, LEAGUE, heart_reference, market_data,
+                                 parse_quotes, refresh)
 from atlas.tracking import Tracking
 from atlas.wealth import _comparison, _rates, _scan_rows
 
@@ -18,6 +19,12 @@ def feeds():
                     lines=[dict(id=group, primaryValue=price, volumePrimaryValue=5)])
         for group, price in zip(GROUPS, (0.02, 0.12, 0.039964))
     }
+
+
+def jewels():
+    return dict(core=dict(primary="divine", rates=dict(chaos=22.31)),
+                lines=[dict(name="Heart of the Well", detailsId="heart-of-the-well-diamond",
+                            baseType="Diamond", corrupted=False, listingCount=50, primaryValue=0.6724)])
 
 
 def scan(second, *quantities):
@@ -76,6 +83,54 @@ class SocketTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, LEAGUE):
                 refresh(self.data, GROUPS)
             fetch.assert_not_called()
+
+    def test_generic_heart_reference_rejects_specific_or_unsafe_quotes(self):
+        sheet = jewels()
+        quote = heart_reference(sheet)
+        self.assertEqual((quote["id"], quote["provider"], quote["scope"]), (HEART, "poe.ninja", "generic"))
+        self.assertEqual((quote["divine"], quote["chaos"]), (0.6724, 15.001244))
+        line = sheet["lines"][0]
+        for change in (dict(identified=True), dict(identified=False), dict(corrupted=True),
+                       dict(variant="special"), dict(baseType="Emerald"), dict(detailsId="other"),
+                       dict(listingCount=0), dict(primaryValue=float("nan")), dict(primaryValue=-1)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                heart_reference(dict(sheet, lines=[dict(line, **change)]))
+        with self.assertRaises(ValueError):
+            heart_reference(dict(sheet, lines=[line, line]))
+        sheet["core"]["rates"]["chaos"] = 0
+        with self.assertRaises(ValueError):
+            heart_reference(sheet)
+
+    def test_heart_respects_local_chaos_market_and_manual_prices(self):
+        sheets = dict(feeds(), UniqueJewels=jewels())
+        self.data.put("market", dict(title=LEAGUE, rates={"chaos": 0.05}))
+        with patch("atlas.socket_prices._get", side_effect=sheets.__getitem__):
+            updated = refresh(self.data, [*GROUPS, HEART])
+        self.assertEqual(updated["sockets"]["heart"]["chaos"], 15.001244)
+        self.assertNotIn(HEART, updated["sockets"]["chaos"])
+        rates, _ = _rates(self.data)
+        self.assertNotIn(HEART, rates.minimums)
+        self.assertAlmostEqual(rates[HEART], 15.001244 * 0.05)
+        for manual in (0, 1.25):
+            self.data.put("prices", {HEART: manual})
+            self.assertEqual(_rates(self.data)[0][HEART], manual)
+        self.data.put("prices", {"chaos": 0})
+        self.assertNotIn(HEART, _rates(self.data)[0])
+        self.data.put("prices", {"chaos": 0.05})
+        self.data.put("preferences", dict(market=False))
+        self.assertNotIn(HEART, _rates(self.data)[0])
+
+    def test_failed_heart_refresh_keeps_last_estimate_and_updates_socketables(self):
+        sheets = dict(feeds(), UniqueJewels=jewels())
+        with patch("atlas.socket_prices._get", side_effect=sheets.__getitem__):
+            old = refresh(self.data, [*GROUPS, HEART])["sockets"]
+            sheets["UniqueJewels"]["lines"] = []
+            sheets["Runes"]["lines"][0]["primaryValue"] = 0.04
+            updated = refresh(self.data, [*GROUPS, HEART])["sockets"]
+        self.assertTrue(updated["heart_unavailable"])
+        self.assertEqual(updated["heart"], old["heart"])
+        self.assertEqual(updated["minimums"]["Runes"], 3)
+        self.assertEqual(market_data(self.data)["sockets"], updated)
 
     def test_explicit_prices_market_off_and_zero_chaos(self):
         self.data.put("prices", {"Runes": 0, "chaos": 0.1})

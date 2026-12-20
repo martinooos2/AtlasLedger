@@ -178,6 +178,33 @@ def _gem_art(tile):
     return cv2.GaussianBlur(normalized, (5, 5), .9)
 
 
+def _verify_hearts(grid, items, jewel, template):
+    """The same jewel artwork appears on both identified and unidentified drops."""
+    h, w = grid.shape[:2]
+    for item in items:
+        if item.get("ignored") or item["id"] not in (None, jewel.id):
+            continue
+        r, c = item["row"], item["col"]
+        cell = grid[round(r*h/5):round((r+1)*h/5), round(c*w/12):round((c+1)*w/12)]
+        art = _gem_art(cell)
+        # A red background can cause the general reader to reject this icon.
+        # Check its centre independently, allowing a few pixels of grid offset.
+        score = float(cv2.matchTemplate(art, template, cv2.TM_CCOEFF_NORMED).max())
+        if score < .90 and item["id"] != jewel.id:
+            continue
+        # Both opposite corners are transparent on the native icon. Require
+        # a dark red slot in both, excluding hover effects and the art itself.
+        red = cv2.inRange(art, (0, 0, 25), (16, 16, 70))
+        if score >= .90 and all((corner > 0).mean() >= .75
+                                for corner in (red[5:15, 5:15], red[-15:-5, -15:-5])):
+            item.update(id=jewel.id, name=jewel.name, quantity=1, pending=False, confidence=round(score, 4))
+            item.pop("review_reason", None)
+            item.pop("count_uncertain", None)
+        else:
+            item.update(id=None, name="Unknown", quantity=None, pending=True,
+                        review_reason="Check Heart of the Well artwork and identification")
+
+
 def _verify_skill_gems(grid, items, gem, template):
     """Uncut gems reuse the same art across levels and carry no stack count."""
     h, w = grid.shape[:2]
@@ -251,6 +278,13 @@ class Reader:
             self._catalog, VisionConfig(digits_dir=digits, digit_exemplars=digits / "exemplars.npz")
         )
         self._skill_gem = self._catalog.get("uncut-skill-gem-20")
+        self._heart = self._catalog.get("heart-of-the-well-unidentified")
+        if self._heart:
+            with Image.open(self._heart.icon_path) as source:
+                rgba = source.convert("RGBA")
+                icon = Image.new("RGB", rgba.size, (43, 2, 2))
+                icon.paste(rgba, mask=rgba.getchannel("A"))
+                self._heart_template = _gem_art(_bgr(icon))[6:-6, 6:-6].copy()
         if self._skill_gem:
             with Image.open(self._skill_gem.icon_path) as source:
                 rgba = source.convert("RGBA")
@@ -286,6 +320,9 @@ class Reader:
                     return bgr[round(r*h/5):round((r+1)*h/5), round(c*w/12):round((c+1)*w/12)]
 
                 learning.annotate("inventory", items, crop, self._reader)
+            if self._heart:
+                # Even a learned icon cannot establish the identification state.
+                _verify_hearts(bgr, items, self._heart, self._heart_template)
         return {
             "width": width,
             "height": height,

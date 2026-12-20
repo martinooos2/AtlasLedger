@@ -1,4 +1,5 @@
 """Replay stash visits without a game, screen access or personal readings."""
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -7,7 +8,10 @@ from unittest.mock import Mock
 from PIL import Image, ImageDraw
 
 from atlas.live import LiveCapture
+from atlas.maplog import MapLog
 from atlas.scans import LocalData
+from atlas.snapshots import Snapshots
+from atlas.tracking import Tracking
 from atlas.stash_probe import header_box
 from atlas.stash_watch import unloaded
 from atlas.win_capture import Window
@@ -204,3 +208,69 @@ class StashWatchTests(unittest.TestCase):
         after["ignored"] = after.pop("items")
         self.assertFalse(unloaded(before, after))
         self.assertTrue(unloaded(after, inventory(0)))
+
+    def test_partial_tab_sync_stops_on_departure_and_inventory_resumes(self):
+        self.game.stash = True
+        self.step()
+        self.live.sync({"action":"start", "targets":["currency", "runes"]})
+        self.step()
+        self.log.hideout.return_value = None
+        self.step()
+        self.assertEqual(self.live.status()["sync"]["phase"], "active")
+        self.log.hideout.return_value = False
+        self.step()
+        self.assertEqual(self.live.status()["sync"]["phase"], "idle")
+        self.assertFalse(self.live.status()["scanning"])
+        self.log.hideout.return_value = True
+        self.game.stacks = 2
+        self.step(5)
+        self.assertEqual(self.saved(), [("Stash open",3),("Stash open",2)])
+
+    def test_scan_log_retains_status_on_focus_loss(self):
+        self.game.stash, self.game.visible_grid = True, False
+        self.step()
+        self.assertIn("clear inventory", self.live.status()["inventory_check"]["text"])
+        self.game.visible_grid = True
+        self.step()
+        saved = self.live.status()["inventory_check"]
+        self.assertIn("Stash open saved", saved["text"])
+        self.game.focused = False
+        self.step(4)
+        self.assertEqual(self.live.status()["inventory_check"], saved)
+
+    def test_three_maps_from_client_log_to_session_without_hotkeys(self):
+        path = self.data.folder / "Client.txt"
+        log = self.live.area_log = MapLog(path)
+        tracker = Tracking(self.data, {"chaos":"Chaos Orb"}, log)
+        shots = Snapshots(self.data, tracker)
+        self.data.put("prices", {"chaos":0.1})
+        start = datetime(2026, 1, 5, 12, 0, 0).astimezone(timezone.utc)
+        tracker.since = start.isoformat()
+        scan = self.live.scanner.scan
+        def transition(area, seed, second):
+            stamp = (start + timedelta(seconds=second)).astimezone().strftime("%Y/%m/%d %H:%M:%S")
+            with path.open("a") as out:
+                out.write(f'{stamp} 123 123abc [DEBUG Client 2] Generating level 80 area "{area}" with seed {seed}\n')
+            self.step(2)
+        for n in (1, 2, 3):
+            time = 600*n
+            self.game.stash = False
+            transition("MapStronghold", n, time)
+            self.assertFalse(self.live.status()["scanning"])
+            if n == 2:
+                transition("G_Endgame_Town", 1, time+110)
+            transition("HideoutCanal", 1, time+130)
+            self.assertTrue(self.live.status()["scanning"])
+            when = start + timedelta(seconds=time + (350 if n == 3 else 140))
+            self.live.scanner.scan = lambda frame: dict(scan(frame), when=when.isoformat())
+            self.game.stash, self.game.stacks = True, n
+            self.step(6)
+            self.game.stacks = 0
+            when += timedelta(seconds=2)
+            self.step(6)
+            self.game.stash = False
+            self.step()
+            self.assertEqual(len([s for s in shots.state()["snapshots"] if s["map_loot"]]), n)
+        self.assertEqual(self.saved(), [(method, count) for n in (1,2,3)
+                                        for method,count in (("Stash open",n),("After dump",0))])
+        self.assertAlmostEqual(sum(s["net_div"] for s in tracker.activity(shots)["sessions"]), 0.6)

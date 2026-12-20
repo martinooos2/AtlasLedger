@@ -33,6 +33,41 @@ class MapLogTests(unittest.TestCase):
         with self.path.open("ab") as file:
             file.writelines(lines)
 
+    def test_expedition_logbook_uses_instance_seed_and_display_name(self):
+        self.append(area("16:00:00", "MapStronghold"), area("16:05:00", "HideoutShoreline"),
+                    area("16:06:00", "ExpeditionLogBook_Basin", 100),
+                    area("16:15:00", "HideoutShoreline"),
+                    area("16:16:00", "ExpeditionLogBook_Basin", 101),
+                    area("16:25:00", "HideoutShoreline"),
+                    area("16:26:00", "ExpeditionLogBook_Heath", 101))
+        runs = self.reader.state()["maps"]
+        self.assertEqual([r["name"] for r in runs],
+                         ["Stronghold", "Stagnant Basin", "Stagnant Basin", "Moor of Fallen Skies"])
+        self.assertEqual(runs[1]["returns"], [utc("16:15:00")])
+        self.assertEqual(runs[2]["seconds"], 540)
+        self.assertFalse(self.reader.hideout(123))
+
+    def test_expedition_side_zone_is_not_a_standalone_island(self):
+        self.append(area("15:00:00", "ExpeditionLogBook_Basin", 2),
+                    area("15:04:00", "ExpeditionSubArea_Volcano", 12),
+                    area("15:11:00", "ExpeditionLogBook_Basin", 2),
+                    area("15:13:00", "HideoutShoreline"),
+                    area("15:14:00", "ExpeditionSubArea_OlrothBoss", 21),
+                    area("15:16:00", "HideoutShoreline"))
+        basin, island = self.reader.state()["maps"]
+        self.assertEqual(basin["seconds"], 360)
+        self.assertEqual(basin["returns"], [utc("15:13:00")])
+        self.assertEqual(island["name"], "Obscure Island")
+        self.assertEqual(island["seconds"], 120)
+
+    def test_long_dig_then_direct_portal_links_back_to_basin(self):
+        self.append(area("15:00:00", "ExpeditionLogBook_Basin", 2),
+                    area("15:04:00", "ExpeditionSubArea_Vein", 10),
+                    area("15:16:00", "HideoutShoreline"))
+        basin, = self.reader.state()["maps"]
+        self.assertEqual(basin["seconds"], 240)
+        self.assertEqual(basin["returns"], [utc("15:16:00")])
+
     def test_return_and_reentry_only_count_time_in_map(self):
         self.append(area("16:08:08", "MapBurialBog", 18), area("16:19:40", "HideoutLimestone"))
         first = self.reader.state()["maps"][0]
@@ -203,6 +238,54 @@ class MapLogTests(unittest.TestCase):
         self.assertIs(self.reader.hideout(123), True)
         self.path.write_bytes(area("16:18:00", "MapMire") + message("[WINDOW] Gained focus"))
         self.assertIs(self.reader.hideout(123), False)
+
+    def test_focus_replaces_an_old_install_and_tracks_multiple_returns(self):
+        old = self.path.parent / "Old"
+        game = self.path.parent / "Current"
+        for folder in (old, game):
+            (folder / "logs").mkdir(parents=True)
+        # A stale PID may even match a new process after a reboot.
+        (old / "logs/Client.txt").write_bytes(area("09:00:00", "MapOld") +
+                                             area("09:05:00", "HideoutOld"))
+        self.path = game / "logs/Client.txt"
+        with patch("atlas.maplog._game_dirs", return_value=[old]), \
+                patch("atlas.maplog._running_game", return_value=game) as resolve:
+            log = MapLog()
+            self.assertEqual(log.state()["maps"][0]["name"], "Old")
+            self.assertIsNone(log.hideout(123))
+            self.assertFalse(log.state()["available"])
+            for hour, seed in (("11", 7), ("12", 8)):
+                self.append(area(f"{hour}:00:00", "MapSlick", seed))
+                self.assertIs(log.hideout(123), False)
+                self.append(area(f"{hour}:05:00", "HideoutCanal"))
+                self.assertIs(log.hideout(123), True)
+            self.assertEqual([m["id"] for m in log.state()["maps"]], ["MapSlick-7", "MapSlick-8"])
+            resolve.assert_called_once_with(123)
+
+    def test_pid_change_switches_log_immediately_and_retries_are_limited(self):
+        old, game = self.path.parent / "Old", self.path.parent / "Current"
+        for folder in (old, game):
+            (folder / "logs").mkdir(parents=True)
+        (old / "logs/Client.txt").write_bytes(area("09:05:00", "HideoutOld", client=456))
+        (game / "logs/Client.txt").write_bytes(area("11:00:00", "HideoutCanal"))
+        with patch("atlas.maplog._game_dirs", return_value=[old]), \
+                patch("atlas.maplog.monotonic", return_value=100) as clock, \
+                patch("atlas.maplog._running_game", side_effect=[None, game, old]) as resolve:
+            log = MapLog()
+            for _ in range(40):
+                self.assertIsNone(log.hideout(123))
+            resolve.assert_called_once_with(123)
+            clock.return_value += 10
+            self.assertIs(log.hideout(123), True)
+            self.assertIs(log.hideout(456), True)
+            resolve.assert_called_with(456)
+            self.assertEqual(resolve.call_count, 3)
+
+    def test_explicit_log_never_performs_install_lookup(self):
+        self.append(area("12:00:00", "HideoutCanal"))
+        with patch("atlas.maplog._running_game", side_effect=AssertionError):
+            self.assertIsNone(self.reader.hideout(456))
+            self.assertIs(self.reader.hideout(123), True)
 
     def test_alternate_steam_library(self):
         root = self.path.parent / "Steam"

@@ -6,6 +6,10 @@ from threading import Event, Thread
 from .wealth import _confirmed, _inventory_additions, _quantities
 
 
+_FIRST_OPEN_SECONDS = 600
+_REPEAT_SECONDS = 180
+
+
 def stamp(iso):
     return datetime.fromisoformat(iso).timestamp()
 
@@ -27,17 +31,18 @@ def clean_settings(payload, catalog):
 
 
 def _linker(maps):
-    # A later map entry invalidates the previous hideout link immediately.
+    # Leaving the hideout or entering another map ends a visit immediately.
     events = []
     for run in maps:
         events.extend((stamp(s["start"]), 1, None) for s in run["segments"])
+        events.extend((stamp(t), 1, None) for t in run.get("return_ends", []))
         events.extend((stamp(t), 0, run) for t in run["returns"])
     events.sort(key=lambda e: e[:2])
     times = [e[0] for e in events]
 
     def match(when):
         pos = bisect_right(times, when) - 1
-        if pos >= 0 and when - times[pos] <= 180:
+        if pos >= 0 and when - times[pos] <= _FIRST_OPEN_SECONDS:
             return events[pos][2], times[pos]
         return None, None
     return match
@@ -91,9 +96,14 @@ def group(rows, scans, settings, maps, available, minimums=None):
         when = stamp(row["when"])
         run, visit = match(when)
         key = run["id"] if run else None
-        if (key, visit) in dumped or (available and not run):
+        # Allow a slow first stash opening. Do not extend the usual window
+        # for repeated openings or turn later withdrawals into map loot.
+        late_repeat = (key, visit) in visits and when - visit > _REPEAT_SECONDS
+        if (key, visit) in dumped or late_repeat or (available and not run):
             # Keep transfers and late hideout visits in All inventory scans.
-            row.update(map_loot=False, unlinked=True)
+            reason = ("after_dump" if (key, visit) in dumped else
+                      "late_repeat" if late_repeat else "no_return")
+            row.update(map_loot=False, unlinked=True, link_reason=reason)
             anchor = None
             continue
         if run and key not in by_map:
@@ -225,8 +235,13 @@ class Tracking:
                 if not run["end"]:
                     runs[key] = dict(run, end=run["segments"][-1]["start"])
             if self.available:
+                # At startup only the return still open at the first reading
+                # can use the longer grace period. Do not import older maps
+                # which had already been superseded before tracking began.
+                prior, _ = _linker(status["maps"])(earliest)
                 for run in status["maps"]:
-                    if stamp(run["start"]) < earliest and stamp(run["end"] or self.since) < earliest-180:
+                    if (run is not prior and stamp(run["start"]) < earliest
+                            and stamp(run["end"] or self.since) < earliest - _REPEAT_SECONDS):
                         continue
                     runs[run["id"]] = run
             # Open run seconds are calculated live. Write only on area changes.

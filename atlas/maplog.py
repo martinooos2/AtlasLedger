@@ -31,21 +31,24 @@ def _is_hideout(area):
     return area.startswith("Hideout") or area == "PlayerAtlasHideout"
 
 
-def _running_game():
-    """Resolve the game window's executable without launching a helper process."""
+def _running_game(pid=None):
+    """Prefer the verified game window PID. A title lookup also works before focus."""
     if os.name != "nt":
         return None
     import ctypes as ct
     from ctypes import wintypes as wt
 
-    user, kernel = ct.WinDLL("user32"), ct.WinDLL("kernel32")
-    user.FindWindowW.restype = wt.HWND
-    hwnd = user.FindWindowW(None, "Path of Exile 2")
-    pid = wt.DWORD()
-    if not hwnd or not user.GetWindowThreadProcessId(wt.HWND(hwnd), ct.byref(pid)):
-        return None
+    if pid is None:
+        user = ct.WinDLL("user32")
+        user.FindWindowW.restype = wt.HWND
+        hwnd = user.FindWindowW(None, "Path of Exile 2")
+        owner = wt.DWORD()
+        if not hwnd or not user.GetWindowThreadProcessId(wt.HWND(hwnd), ct.byref(owner)):
+            return None
+        pid = owner.value
+    kernel = ct.WinDLL("kernel32")
     kernel.OpenProcess.restype = wt.HANDLE
-    process = kernel.OpenProcess(0x1000, False, pid.value)  # QUERY_LIMITED_INFORMATION
+    process = kernel.OpenProcess(0x1000, False, wt.DWORD(pid))  # QUERY_LIMITED_INFORMATION
     if not process:
         return None
     try:
@@ -98,7 +101,28 @@ def _game_dirs():
         yield Path(os.environ["ProgramFiles"]) / "Grinding Gear Games" / "Path of Exile 2"
 
 
+# PoE2DB's Expedition Logbook areas use terrain IDs rather than Map* IDs.
+# https://poe2db.tw/us/Expedition_Logbook
+_LOGBOOK = {
+    "Basin": "Stagnant Basin", "Tropical": "Lush Isle", "Peninsula": "Craggy Peninsula",
+    "Tundra": "Frigid Bluffs", "Atoll": "Barren Atoll", "Digsite": "Exhumed Ruins",
+    "Reef": "Bleached Shoals", "Wastes": "Scorched Cay", "Heath": "Moor of Fallen Skies",
+    "Gully": "Sloughed Gully", "Prairie": "Grazed Prairie",
+}
+_BOSS_ISLANDS = {
+    "ExpeditionSubArea_MedvedBoss": "Sprawling Jungle",
+    "ExpeditionSubArea_VoranaBoss": "Mournful Cliffside",
+    "ExpeditionSubArea_UhtredBoss": "Secluded Temple",
+    "ExpeditionSubArea_OlrothBoss": "Obscure Island",
+}
+
+
 def _map_name(area):
+    if area in _BOSS_ISLANDS:
+        return _BOSS_ISLANDS[area]
+    if area.startswith("ExpeditionLogBook_"):
+        terrain = area.removeprefix("ExpeditionLogBook_")
+        return _LOGBOOK.get(terrain, "Expedition · " + terrain.replace("_", " "))
     label = area.removeprefix("Map").removeprefix("UberBoss_").strip("_")
     return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", label.replace("_", " ")).strip() or area
 
@@ -107,9 +131,18 @@ def _runs(events):
     """Join visits by instance, ending each timed segment on the next area load."""
     maps = {}
     active = None
+    in_excavation = False
+    pending = home = None
     for when, client, area, seed in events:
         key = f"{area}-{seed}"
         stamp = when.isoformat()
+        if home is not None:
+            if client == last_client and key == home_key:
+                continue
+            # A different zone or game client closes the last return, even
+            # when no further map has started. Keep older readings linkable.
+            home.setdefault("return_ends", []).append(stamp)
+            home = None
         if active:
             if client == last_client and key == active["id"]:
                 continue
@@ -117,15 +150,31 @@ def _runs(events):
             stop = when if client == last_client and when >= entered else entered
             active["end"] = active["segments"][-1]["end"] = stop.isoformat()
             active["seconds"] += int((stop - entered).total_seconds())
-            if client == last_client and _is_hideout(area):
-                active["returns"].append(stamp)
+            if client == last_client and when >= entered:
+                pending, exited = active, when
             active = None
-        if area.startswith("Map"):
+        if area.startswith(("Map", "ExpeditionLogBook_")) or area in _BOSS_ISLANDS:
+            pending = None
+            in_excavation = False
             active = maps.setdefault(key, dict(id=key, name=_map_name(area), start=stamp,
                                                seconds=0, returns=[], segments=[]))
             active["end"] = None
             active["segments"].append(dict(start=stamp, end=None))
             entered, last_client = when, client
+        elif pending is not None:
+            # A logbook can end inside its excavation. Allow the portal back
+            # even after a long dig, without billing time in the side area.
+            if in_excavation:
+                exited = when
+                in_excavation = False
+            if client != last_client or not 0 <= (when - exited).total_seconds() <= 300:
+                pending = None
+            elif area.startswith("ExpeditionSubArea_") and pending["id"].startswith("ExpeditionLogBook_"):
+                in_excavation = True
+            elif _is_hideout(area):
+                pending["returns"].append(stamp)
+                home, home_key = pending, key
+                pending = None
     return sorted(maps.values(), key=lambda row: row["start"])
 
 
@@ -136,6 +185,9 @@ class MapLog:
         self._explicit = path is not None
         self._path = Path(path) if self._explicit else None
         self._retry = 0
+        self._lookup_pid = None
+        self._lookup_after = 0
+        self._bound = False
         self._identity = None
         self._offset = 0
         self._events = deque(maxlen=4096)
@@ -198,8 +250,23 @@ class MapLog:
         if changed:
             self._maps = None
 
-    def _read(self):
+    def _read(self, pid=None):
         try:
+            # Startup discovery may have found another Steam library before
+            # the game started. Check the actual client on first focus and
+            # after a restart. Throttle retries while its log is unavailable.
+            if pid is not None and not self._explicit and (
+                    pid != self._lookup_pid or
+                    ((not self._bound or self._client != pid) and monotonic() >= self._lookup_after)):
+                self._lookup_pid = pid
+                self._lookup_after = monotonic() + 10
+                folder = _running_game(pid)
+                self._bound = folder is not None
+                if folder is not None:
+                    candidate = folder / "logs" / "Client.txt"
+                    if self._path != candidate:
+                        self._identity = None
+                        self._path = candidate
             if self._path is None and monotonic() >= self._retry:
                 self._retry = monotonic() + 10
                 for folder in _game_dirs():
@@ -214,7 +281,9 @@ class MapLog:
             return True
         except OSError:
             self._identity = None
-            if not self._explicit:
+            # Keep looking for the verified install's log during rotation.
+            # Falling back to an old install could authorize a recycled PID.
+            if not self._explicit and not self._bound:
                 self._path = None
             return False
 
@@ -223,7 +292,7 @@ class MapLog:
         if type(pid) is not int or not 0 < pid <= 0xFFFFFFFF:
             return None
         with self._lock:
-            if not self._read() or self._offset != self._size or self._client != pid:
+            if not self._read(pid) or self._offset != self._size or self._client != pid:
                 return None
             return self._hideout
 

@@ -4,7 +4,7 @@ Atlas Ledger is a local Path of Exile 2 stash and farming tracker for Windows. I
 
 [Build from source](#development) · [Package the Windows app](#portable-windows-build) · [Source layout](#source-layout) · [License](#license)
 
-Version 0.12 adds socketable prices, wealth growth, hourly breakdowns and an active session range. The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
+Version 0.13 adds Expedition logbook runs, visible snapshot filters and an estimated price for unidentified Heart of the Well jewels. The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
 
 ## Start here
 
@@ -13,11 +13,15 @@ Version 0.12 adds socketable prices, wealth growth, hourly breakdowns and an act
 3. If you minimize the dashboard, restore it from the Windows taskbar. Closing the dashboard leaves the app running. Find the compass in the system tray by the clock. Click the up arrow to reveal hidden icons if needed.
 4. Click the tray icon or right-click it and select **Open Atlas Ledger** to reopen the dashboard. To stop the app and scanner completely, select **Exit** in the dashboard or right-click the icon and select **Exit Atlas Ledger**.
 
+### Update a portable installation
+
+Choose **Exit** in each running copy. Each folder has its own history. Extract the new release into a fresh folder and copy the old `local` folder into it, keeping the new `market.json` and `socket_prices.json` if prompted. Your custom prices live in `prices.json`. Keep the old folder as a backup and run only one copy. Check **Stash → Snapshots → Map loot** after startup.
+
 ### Scan while playing
 
 1. The Windows app remembers the **Auto-scan** switch in **Stash** and the tray menu. Leave it on to read your stash in the hideout. **Active** means PoE 2 is focused and its local `Client.txt` confirms a hideout for that game process. **Paused** means the app is waiting for focus or a verified hideout. **Off** disables automatic reads until you enable them or start Sync.
 2. For initial setup, use **Stash → Sync**, choose the layouts in your affinity folder and click **Start sync**. In PoE 2, click each tab yourself or tap Left or Right. Wait about a second on each. **F8** refreshes just the visible stash tab, even with Auto-scan off. The game also receives F8, so check your key bindings.
-3. **Syncing** shows progress for new readings only. **Done syncing** means each selected layout has returned an item reading. The setup checklist pauses inventory tracking while active. Finishing or cancelling restores the previous Auto-scan mode.
+3. **Syncing** shows progress for new readings only. **Done syncing** means each selected layout has returned an item reading. The setup checklist pauses inventory tracking while active. Finishing, cancelling or leaving the hideout restores the previous Auto-scan mode.
 4. After each map, open the stash with your inventory visible. Auto-scan reads the inventory and visible tab on opening. Unload your loot, then keep the stash open for about a second so it can record the remaining inventory. The next map can now count new items in those same slots.
 5. Tab-strip clicks and Left or Right update the visible stash tab only. Rapid changes can skip intermediate tabs. **Stash → Scan log** lists individual readings, including stash-only scans.
 
@@ -61,7 +65,7 @@ This build was calibrated on 3440 × 1440 images with a keyboard and mouse layou
 
 The desktop app reads area transitions from the local PoE 2 Client.txt. It uses map names, instance identifiers and times to combine repeat visits. No chat is saved. Map timing continues while the dashboard is closed. Auto-scan controls panel capture. Exit the app to stop both.
 
-Open the stash within three minutes of returning to the hideout, before unloading. **Sessions** shows the map, time played, loot and hourly rate. Map openings without a reading show **No snapshot**. Click a map or a ranked drop to see its snapshot. **Biggest drops** ranks the top ten priced item stacks per map, using the current rates. Today starts at local midnight and This week starts on Monday. All time covers the available tracked map history. Multiple pickups of the same item on one map appear together.
+Open the stash within ten minutes of returning to the hideout, before unloading. A stop of up to five minutes in town or a side area can precede the hideout. The clock stops when you leave the map. A deposit ends the loot reading for that visit. Repeated openings after the first three minutes stay outside map loot. **Sessions** shows the map, time played, loot and hourly rate. Map openings without a reading show **No snapshot**. Click a map or a ranked drop to see its snapshot. **Biggest drops** ranks the top ten priced item stacks per map, using the current rates. Today starts at local midnight and This week starts on Monday. All time covers the available tracked map history. Multiple pickups of the same item on one map appear together.
 
 Active time covers map areas only. It excludes time in the hideout and side areas. **Tracking settings** sets the idle threshold, initially ten minutes. A gap that long between maps starts a separate session on the next entry. Within a map, time past the threshold on the Windows idle timer is paused while the app runs. No input contents are recorded. With no readable game log, automatic openings with loot provide estimated runs and times. There is no automatic deduction for waystones, tablets or consumables.
 
@@ -75,7 +79,7 @@ Enter the item and quantity. **Save** corrects this slot. **Teach** also saves a
 
 ## Snapshots
 
-Open **Stash → Snapshots** or **Sessions → View snapshots**. Select a timestamp and value on the left to inspect that snapshot's items. **Map loot** is the default and hides repeats and deposits. **All inventory scans** includes them. **Changes only** shows quantity changes in either direction. **Latest** selects the newest matching row.
+Open **Stash → Snapshots** or **Sessions → View snapshots**. Select a timestamp and value on the left to inspect that snapshot's items. **Map loot** is the default and hides repeats and deposits. Each view shows its count and the app remembers your choice. A shortcut shows newer stash openings when the current view hides them. Expedition logbooks such as [Stagnant Basin](https://poe2db.tw/us/Stagnant_Basin) and the four Expedition boss islands have their own named rows. An upgrade can match existing scans to transitions still present in the recent portion of Client.txt. **All inventory scans** includes repeats and deposits. **Changes only** shows quantity changes in either direction. **Latest** selects the newest matching row.
 
 Opening the stash triggers the scan. Entering the hideout alone does not. The first reading counts recognized inventory once. Each later reading compares each slot against the preceding inventory scan. A stack growing from 7 to 10 adds 3. Keeping it, shrinking it or depositing it adds nothing. Stash balances stay out of loot totals.
 
@@ -100,7 +104,9 @@ The app totals each item across the tracked inventory and stash before comparing
 
 ## Prices and single-panel farming
 
-Choose **Stash → … → Refresh socket prices** to fetch [poe.ninja exchange prices](https://poe.ninja/poe2/economy/conquerors-of-wraeclast/runes) for runes, soul cores and idols in Conquerors of Wraeclast. The app requests the three categories by league without sending scans or account details. It keeps the previous cache if a feed fails. Turn on **Use saved prices** to apply the quotes. A first refresh works even without a separate market file.
+Choose **Stash → … → Refresh socket & jewel prices** to fetch [poe.ninja exchange prices](https://poe.ninja/poe2/economy/conquerors-of-wraeclast/runes) for runes, soul cores and idols in Conquerors of Wraeclast. The app requests the three exchange categories and unique jewels by league without sending scans or account details. It keeps the previous cache if a feed fails. Turn on **Use saved prices** to apply the quotes. A first refresh works even without a separate market file.
+
+The inventory reader checks the artwork and red slot background for **Heart of the Well (Unidentified)**. Ambiguous matches need review. The **est.** marker uses the general uncorrupted [poe.ninja listing](https://poe.ninja/poe2/economy/conquerorsofwraeclast/unique-jewels/heart-of-the-well-diamond) because the source has no separate unidentified quote. A failed jewel lookup keeps any previous estimate. Manual overrides take priority.
 
 Automatic pricing includes a socketable stack worth **at least 3 Chaos** at the full quote before display rounding. Six runes at 0.5c each qualify. Two separate stacks of three do not. Smaller stacks stay visible with a **Below 3c** label. Map loot uses just the newly added quantity in each slot. A manual item price overrides this cutoff. The quote uses poe.ninja's Chaos conversion and the ledger uses your active Chaos rate to express the result in Divines.
 
@@ -178,17 +184,17 @@ Use 64-bit Python 3.12 on Windows. Open PowerShell in the repository root. The d
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe setup_data.py --forgemarks --idols
+.\.venv\Scripts\python.exe setup_data.py --forgemarks --idols --jewels
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests
 .\.venv\Scripts\python.exe -B app.py
 ```
 
-Setup downloads the [pinned TrueDiv archive](https://codeload.github.com/NatanB4/truediv/zip/14c9541ee6a0291dd43a368b8eb852f5bd30670a) and checks recognition data against [templates.sha256.json](templates.sha256.json) and [supplemental-templates.json](supplemental-templates.json). The `--forgemarks` option also fetches Forgemark and Bloodvial icons from the game CDN and verifies them against [forgemark-templates.json](forgemark-templates.json). The `--idols` option verifies three additional poe.ninja idol icons against the supplemental manifest. The resulting 534 files stay in the ignored `data/` directory. Scanning works offline after setup. Refreshing prices requires internet access.
+Setup downloads the [pinned TrueDiv archive](https://codeload.github.com/NatanB4/truediv/zip/14c9541ee6a0291dd43a368b8eb852f5bd30670a) and checks recognition data against [templates.sha256.json](templates.sha256.json) and [supplemental-templates.json](supplemental-templates.json). The `--forgemarks` option also fetches Forgemark and Bloodvial icons from the game CDN and verifies them against [forgemark-templates.json](forgemark-templates.json). The `--idols` option verifies three additional poe.ninja idol icons against the supplemental manifest. The `--jewels` option verifies the Heart of the Well icon from the game CDN. The resulting 535 files stay in the ignored `data/` directory. Scanning works offline after setup. Refreshing prices requires internet access.
 
 For offline asset setup, supply the pinned archive, the 17 icons from the Forgemark manifest and the three WebP icons from the supplemental manifest. Use the original filenames in both folders.
 
 ```powershell
-.\.venv\Scripts\python.exe setup_data.py "D:\cache\truediv.zip" --forgemark-dir "D:\cache\icons" --idol-dir "D:\cache\idols"
+.\.venv\Scripts\python.exe setup_data.py "D:\cache\truediv.zip" --forgemark-dir "D:\cache\icons" --idol-dir "D:\cache\idols" --jewel-dir "D:\cache\jewels"
 ```
 
 Running `app.py` opens the development dashboard in your browser. Use Ctrl+C in the terminal to stop it. Use the packaged EXE for the tray, automatic session timing and Auto-scan enabled by default. The dashboard can still import screenshots in development mode.

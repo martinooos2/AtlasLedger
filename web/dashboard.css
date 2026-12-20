@@ -85,7 +85,7 @@ nav button:hover:enabled{color:white}
 #workspace #sideHelp{display:block;border:0;margin:8px 0 0;padding:0;color:#aaa}
 #sideHelp:empty{display:none}
 #sideHelp .layoutOnly{margin:0 0 4px}
-#snapshotList{overflow:auto;max-height:clamp(270px,calc(100vh - 441px),1100px);padding-right:3px;scrollbar-color:#858585 transparent}
+#snapshotList{overflow:auto;max-height:clamp(210px,calc(100vh - 540px),1100px);padding-right:3px;scrollbar-color:#858585 transparent}
 .snapLine{display:flex;align-items:stretch;min-height:47px;border-radius:4px}
 .snapLine button{background:none;border:0;padding:6px 6px 6px 11px;font-size:15px;color:#c6c6c6;font-weight:400}
 .snapLine [data-snapshot]{display:flex;gap:7px;align-items:center;flex:1;min-width:0;text-align:left}
@@ -98,8 +98,18 @@ nav button:hover:enabled{color:white}
 .snapLine:hover{background:#303030}
 .snapLine.picked,.snapLine.picked button:hover{background:var(--selected)}
 .snapLine.picked [data-snapshot]{color:var(--blue)}
-#snapFilterBar{display:flex;gap:6px;justify-content:space-between;margin-top:10px;align-items:center}
-#scanFilter{font-size:14px;flex:1;padding:6px}
+#snapFilterBar,#snapFilterBar>span,#scanFilter button{display:flex;align-items:center;gap:6px}
+#snapFilterBar{justify-content:space-between;font-size:13px;font-weight:600;margin:-7px 3px 6px;color:var(--muted)}
+#latestScan{padding:3px;font-size:13px}
+#scanFilter{display:grid;gap:2px;background:var(--bar);padding:3px;border-radius:5px;margin-bottom:10px}
+#scanFilter button{padding:5px 9px;justify-content:space-between;border:1px solid transparent;background:transparent;color:#ccc;font-size:14px;font-weight:500;line-height:1.35;text-align:left}
+#scanFilter button:hover{background:#393939}
+#scanFilter button[aria-pressed=true]{color:#fff;font-weight:600;border-color:#377db1;background:#254662}
+#scanFilter button span{font-size:12px;padding:1px 7px;min-width:27px;text-align:center;border-radius:12px;background:#393939;font-variant-numeric:tabular-nums}
+#scanFilter button[aria-pressed=true] span{background:var(--action);color:white}
+#newerScans{width:100%;margin:0 0 9px;padding:7px 5px;border:1px solid #6c5634;background:#392f21;color:#f2c887;font-size:13px;white-space:normal}
+#newerScans:hover{background:#503f27}
+.estimate{font-size:12px;color:var(--gold)}
 .tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:16px;position:relative}
 .tools button:not(.link),.tools input[type=search]{height:40px;font-size:15px}
 .tools button{display:flex;align-items:center;gap:8px;justify-content:center;white-space:nowrap}
@@ -180,6 +190,8 @@ footer{background:var(--bar)}
   #snapshotStats dl{flex-basis:47%}
 }
 @media(max-width:1220px){
+  #filterPanel,#morePanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);max-height:90vh;overflow:auto;min-width:min(310px,95vw)}
+  #morePanel{right:auto}
   .tools{gap:7px}
   .tools #syncAge{display:none}
   #refresh{margin-left:auto}
@@ -196,8 +208,7 @@ footer{background:var(--bar)}
   #breakdownItems{grid-template-columns:repeat(3,minmax(0,1fr));max-height:122px}
   #breakdown{min-height:0}
   #workspace,#workspace.snapshotMode{grid-template-columns:215px minmax(0,1fr);gap:12px}
-  .snapLine [data-snapshot]{flex-wrap:wrap;gap:2px}
-  .snapLine strong{margin-left:0}
+  .snapLine [data-snapshot]{flex-wrap:wrap;gap:4px;padding-left:7px}
   #workspace .tabAmount{display:none}
   #holdings table{min-width:630px}
   #holdings :is(td,th){padding:6px 8px}
@@ -228,8 +239,6 @@ footer{background:var(--bar)}
   #stats span:last-child{margin-left:0}
   #selectedTotal{order:3}
   .tools{position:relative}
-  #filterPanel,#morePanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);max-height:90vh;overflow:auto;min-width:min(310px,95vw)}
-  #morePanel{right:auto}
   #breakdownItems{column-gap:12px}
 }
 @media(max-width:630px){

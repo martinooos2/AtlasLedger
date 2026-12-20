@@ -45,6 +45,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
   const signedQty=n=>(n<0?'−':'+')+num(Math.abs(n));
   const unit=i=>i.id==='divine'&&i.price===1&&rate({id:'chaos'})>0?num(1/rate({id:'chaos'}),2)+'c':compactDiv(i.price);
   let mode='tabs',percent=false,trend=false, snapshots=[], currentId=null, currentRow=null;
+  let scanFilter='loot',viewWrite=Promise.resolve();
   let sort='value',descending=true,rows=[],visible=[],tabStats={},snapshotVersion=0,posting=false;
   const off=new Set();
   const isSnapshot=()=>mode==='snapshots';
@@ -173,7 +174,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
   function renderStash() {
     reviewBadge();
     age();
-    $('#audit').disabled=!dataSet().length;
+    $('#audit').disabled=!dataSet().length&&!db.capture?.inventory_check;
     if(isSnapshot()) refreshSnapshots(); else drawTabs();
   }
 
@@ -328,7 +329,9 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
       (snap?'<th class="actCol">Actions</th>':'');
     const line=(i,n)=>{
       const ok=valid(i), text=i.name==='Unknown'&&i.review_reason?i.review_reason:i.name;
-      const unitHtml=ok?(i.price==null?'<span class="muted">Unpriced</span>':unit(i)):'Review';
+      const estimate=heartQuote(i.id)!=null&&i.price===rate(i);
+      const unitHtml=ok?(i.price==null?'<span class="muted">Unpriced</span>':unit(i)+
+        (estimate?'<small class="estimate" title="'+esc(heartHint)+'"> est.</small>':'')):'Review';
       const action=ok?'focus':'correct';
       const totalCell=i.belowMinimum?
         '<td class="muted" title="Stack below 3 Chaos. Click the unit price to override.">Below 3c</td>':
@@ -380,6 +383,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
 
   function showRate(i) {
     modal('Set unit price','<form id="rateForm">'+cell(i)+'<p>Set a price in Divine Orbs per item. Leave it blank to restore the saved rate. Your override applies to this item across tabs.</p>'+
+      (db.market?.sockets?.heart?.id===i.id?'<p>'+esc(heartHint)+'</p>':'')+
       (db.market?.sockets?.minimums?.[i.id]?'<p>A manual price includes stacks below the 3 Chaos minimum.</p>':'')+
       '<label>Div per item<input id="onePrice" type="number" step="any" min="0" max="1000000000000" value="'+(i.price??'')+'"></label>'+
       '<div class="line actions"><button type="button" class="link" id="clearPrice">Restore rate</button><button type="submit" class="primary">Save price</button></div></form>');
@@ -405,7 +409,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
     const net=s?.inventory_div;
     const hour=net!=null&&elapsed>=1000?net*3600000/elapsed:null;
     const metricRow=(label,value,cls='')=>'<div><dt>'+label+'</dt><dd class="'+cls+'">'+esc(value)+'</dd></div>';
-    const title=esc(s?.name||s?.map_name||'Snapshot');
+    const title=esc(s?.name||s?.map_name||s?.method||'Snapshot');
     $('#snapshotStats').innerHTML='<div class="summaryTop"><h2 title="'+title+'">'+title+'</h2>'+
       '<button class="trendToggle" title="Show loot graph" aria-label="Show loot graph">'+icon('chart')+'</button>'+
       '<strong title="Estimated rate over the displayed duration" class="'+tone(hour)+'">'+(hour==null?'—':compactDiv(hour,true)+'/hr')+'</strong></div>'+
@@ -418,7 +422,9 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
       if(s.merged>1)details.push(s.merged+' snapshots merged');
       else if(s.readings?.length>1)details.push(s.readings.length+' readings combined');
       if(s.duplicate_of)details.push('<button id="linkedSnapshot" class="link">Included in another snapshot</button>');
-      if(s.unlinked)details.push('Outside map loot');
+      if(s.unlinked)details.push(({after_dump:'Stash reopened after unloading',late_repeat:'Late repeat opening',
+        no_return:'Inventory saved · No matching map return in Client.txt'})[s.link_reason]||'Outside map loot');
+      if(s.estimated)details.push('Estimated run · Client.txt unavailable');
       if(s.unloadedAt)details.push('After dump · '+esc(stamp(s.unloadedAt)));
       const ids=s.readings||[s.id];
       const candidates=db.scans.filter(c=>ids.includes(c.id)&&c.inventory);
@@ -446,10 +452,29 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
     renderItems();
     dismiss();
   }
+  function chooseView(key,id=null) {
+    scanFilter=key;
+    currentId=id;trend=false;
+    drawSnapshots();
+    $('#holdings').scrollTop=0;
+    $('#snapshotList .picked')?.scrollIntoView({block:'nearest'});
+    viewWrite=viewWrite.then(()=>api('snapshot-view',key)).catch(()=>notify('Could not save your snapshot view.',true));
+  }
   function drawSnapshots() {
-    const filter=$('#scanFilter').value;
-    const list=snapshots.filter(s=>filter==='all'||(filter==='changed'?s.changed:s.map_loot));
+    const views={all:snapshots,loot:snapshots.filter(s=>s.map_loot),changed:snapshots.filter(s=>s.changed)};
+    for(const button of $$('#scanFilter button')){
+      const key=button.dataset.scanView;
+      button.setAttribute('aria-pressed',String(scanFilter===key));
+      button.querySelector('span').textContent=num(views[key].length,0);
+    }
+    const list=[...views[scanFilter]];
     const latest=list[0];
+    const hidden=snapshots.slice(0,latest?snapshots.indexOf(latest):snapshots.length)
+      .filter(s=>s.method==='Stash open'&&!s.duplicate_of&&s.link_reason!=='after_dump');
+    const more=$('#newerScans');
+    more.hidden=!hidden.length;
+    more.textContent='Show '+num(hidden.length)+(latest?' newer':'')+' stash opening'+(hidden.length===1?'':'s')+' →';
+    more.onclick=()=>chooseView('all',hidden[0]?.id);
     currentRow=list.find(r=>r.id===currentId)||latest;
     if(!currentRow||currentRow===latest)currentId=null;
     const holder=$('#snapshotList');
@@ -462,9 +487,10 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
     }
     holder.innerHTML=list.map(s=>{
       const time=prettyTime(s.when,minutes.get(s.when.slice(0,16))>1);
+      const label=s.name||s.map_name||(s.duplicate_of?'Combined scan':s.estimated?'Estimated run':s.method);
       return '<div class="snapLine'+(s===currentRow?' picked':'')+'">'+
         '<button data-snapshot="'+esc(s.id)+'" aria-pressed="'+(s===currentRow)+'" title="'+esc(dateTitle(s.when)+' · '+s.method+' · '+exact(s.inventory_div))+'">'+
-        (s.pinned?icon('pin'):'')+'<span>'+(s.name||s.map_name?'<b>'+esc(s.name||s.map_name)+'</b><small>'+esc(time)+'</small>':esc(time))+'</span>'+
+        (s.pinned?icon('pin'):'')+'<span><b>'+esc(label)+'</b><small>'+esc(time)+'</small></span>'+
         '<strong class="'+tone(s.inventory_div)+'">'+compactDiv(s.inventory_div,true)+'</strong></button>'+
         '<button class="snapMore" aria-label="Actions for '+esc(s.name||time)+'" data-more="'+esc(s.id)+'">'+icon('more')+'</button></div>';
     }).join('')||'<p class="empty">No snapshots in this view.</p>';
@@ -579,6 +605,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
     updateChoice();
   }
   function wireDashboard() {
+    if(['all','changed'].includes(db.preferences?.snapshot_view))scanFilter=db.preferences.snapshot_view;
     $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
     document.body.insertAdjacentHTML('beforeend','<div id="rowMenu" class="popover" hidden></div>');
     $('#category').append(...[...new Set([...Object.values(db.categories),'Other'])].sort().map(k=>new Option(k,k)));
@@ -668,7 +695,11 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
         drawSnapshots();$('#holdings').scrollTop=0;
       }
     };
-    $('#latestScan').onclick=$('#scanFilter').onchange=()=>{
+    $('#scanFilter').onclick=e=>{
+      const button=e.target.closest('[data-scan-view]');
+      if(button)chooseView(button.dataset.scanView);
+    };
+    $('#latestScan').onclick=()=>{
       currentId=null;trend=false;drawSnapshots();
       $('#snapshotList .picked')?.scrollIntoView({block:'nearest'});
     };
@@ -696,7 +727,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
   }
   async function revealSnapshot(id) {
     currentId=id;trend=false;clearFilters();
-    $('#scanFilter').value='loot';
+    if(scanFilter==='changed')scanFilter='loot';
     navigate('stash');changeView('snapshots');
     await refreshSnapshots();
     $('#snapshotList .picked')?.scrollIntoView({block:'nearest'});

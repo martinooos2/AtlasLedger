@@ -15,6 +15,11 @@ const pending = panel => panel.items.filter(r=>!valid(r)).length;
 let market=false;
 const crops=new Map();
 const chaosQuote = id => Object.hasOwn(prices,id) ? null : db.chaos_quotes?.[id] ?? null;
+const heartHint='poe.ninja lists a general Heart of the Well price. The unidentified value is an estimate.';
+function heartQuote(id) {
+  const ref=market&&db.market?.sockets?.heart;
+  return ref&&ref.id===id&&!Object.hasOwn(prices,id)?ref.chaos:null;
+}
 const chaosRate = () => prices.chaos??(market?db.market.rates.chaos:null);
 const socketRates = () => market&&chaosRate()>0?db.market.sockets:null;
 // Test the physical stack before combining identical IDs in any view.
@@ -25,7 +30,7 @@ function belowSocketMinimum(item) {
 function rate(r) {
   if(r.name==='Divine Orb') return 1;
   if(Object.hasOwn(prices,r.id)) return prices[r.id];
-  const quote=chaosQuote(r.id)??(market?db.market.sockets?.chaos?.[r.id]:null);
+  const quote=chaosQuote(r.id)??heartQuote(r.id)??(market?db.market.sockets?.chaos?.[r.id]:null);
   if(quote!=null) {
     const chaos=chaosRate();
     return chaos>0?quote*chaos:null;
@@ -36,16 +41,17 @@ function marketLabel() {
   if (!db.market) return 'Manual';
   const stamp = time => time?.replace('T',' ').replace(/(:00)?Z$/,' UTC');
   const {provider,title,as_of,forgemarks_as_of:forge,sockets}=db.market;
+  const jewel=sockets?.heart&&'Heart of the Well est. '+num(sockets.heart.chaos,2)+'c · '+stamp(sockets.heart.as_of);
   if(sockets && provider===sockets.provider && as_of===sockets.as_of && !forge)
-    return [provider,title||sockets.league,stamp(as_of),'Sockets ≥3c per stack'].filter(Boolean).join(' · ');
+    return [provider,title||sockets.league,stamp(as_of),'Sockets ≥3c per stack',jewel].filter(Boolean).join(' · ');
   const socketLabel=sockets && ['Sockets',sockets.provider,stamp(sockets.as_of),'3c minimum per stack'].filter(Boolean).join(' · ');
-  return [provider,title||sockets?.league,stamp(as_of),forge&&'Forgemarks '+stamp(forge),socketLabel].filter(Boolean).join(' · ');
+  return [provider,title||sockets?.league,stamp(as_of),forge&&'Forgemarks '+stamp(forge),socketLabel,jewel].filter(Boolean).join(' · ');
 }
 async function refreshSocketPrices() {
   const button=$('#refreshSockets');
   button.disabled=$('#refresh').disabled=true;
-  button.textContent='Refreshing socket prices…';
-  notify('Refreshing socket prices from poe.ninja…');
+  button.textContent='Refreshing prices…';
+  notify('Refreshing socket and jewel prices from poe.ninja…');
   try {
     const updated=await api('socket-prices',{action:'refresh'});
     // Keep an explicit opt-out, including when there was no previous price list.
@@ -56,12 +62,14 @@ async function refreshSocketPrices() {
     if(current()==='farm') recalc();
     if(current()==='history') {refreshWealth(); refreshActivity();}
     const count=Object.keys(updated.sockets.chaos).length;
-    notify('Updated '+num(count)+' socket prices.'+(market?'':' Turn on Use saved prices to apply them.'));
+    const jewel=updated.sockets.heart_unavailable?' Heart of the Well estimate unavailable. Any previous quote was kept.':
+      updated.sockets.heart?' Heart of the Well est. '+num(updated.sockets.heart.chaos,2)+'c.':'';
+    notify('Updated '+num(count)+' socket prices.'+jewel+(market?'':' Turn on Use saved prices to apply them.'));
   } catch(error) {
-    notify('Could not refresh socket prices. '+error.message,true);
+    notify('Could not refresh prices. '+error.message,true);
   } finally {
     button.disabled=$('#refresh').disabled=false;
-    button.textContent='Refresh socket prices';
+    button.textContent='Refresh socket & jewel prices';
   }
 }
 function marketControls(){
@@ -287,6 +295,8 @@ function gameCapture() {
     status.textContent=syncing&&s.state==='ok'?s.message.replace(/^Done · /,'Read · '):
       s.message||pauseReason||(!s.available?'Game capture unavailable':s.active?'PoE 2 detected':'Waiting for PoE 2');
     $('#captureCount').textContent=s.count?num(s.count)+' game scan'+(s.count===1?'':'s'):'';
+    $('#captureCount').title='Includes stash tab changes, repeated readings and deposits. See Snapshots for the map count.';
+    if(s.inventory_check&&$('#dataset').value==='live')$('#audit').disabled=false;
     hint.textContent=!s.available?'Use Import scans or Watch folder to add screenshots.':
       pauseReason||
       (syncing?'Sync reads stash tabs only. Click each tab or tap ← / → and pause one second. F8 refreshes the current tab.':
@@ -415,14 +425,16 @@ async function watchFolder(){
 }
 function log() {
   const list=dataSet();
-  modal('Scan log','<p>Each row is one capture. A dash means that panel was skipped. Stash-only scans leave inventory unchanged. See Stash → Snapshots for new loot.</p><div class="scroll"><table><thead><tr><th>Scan</th><th>Time</th><th>Method</th><th>Stash</th><th>Read / slots</th><th>Inventory</th><th>Inventory ms</th><th>Total ms</th></tr></thead><tbody>'+
+  const check=$('#dataset').value==='live'&&db.capture?.inventory_check;
+  modal('Scan log',(check?'<p><b>Last inventory check</b> · '+esc(date(check.when))+' · '+esc(check.text)+'</p>':'')+
+    '<p>Each row is one capture. A dash means that panel was skipped. Stash-only scans leave inventory unchanged. See Stash → Snapshots → All inventory scans for readings outside a map.</p><div class="scroll"><table><thead><tr><th>Scan</th><th>Time</th><th>Method</th><th>Stash</th><th>Read / slots</th><th>Inventory</th><th>Inventory ms</th><th>Total ms</th></tr></thead><tbody>'+
     list.map((c,i)=>{
       const inv=c.inventory, tab=c.tab, items=inv?.items;
       const info=!items?'—':!items.length?'Empty':items.length===1&&valid(items[0])?
         num(items[0].quantity)+' '+esc(items[0].name):items.length+(items.length===1?' slot':' slots');
       const slots=!tab?'—':tab.items?(tab.items.length-pending(tab))+' / '+tab.items.length:'Layout only';
       return '<tr><td>'+(i+1)+'</td><td>'+esc(date(c.when))+'</td><td>'+esc(c.method||($('#dataset').value==='live'?'Import':'Sample'))+'</td><td>'+esc(tab?.name||'—')+'</td><td>'+slots+'</td><td>'+info+'</td><td>'+num(inv?.elapsed_ms,1)+'</td><td>'+num(c.elapsed_ms,1)+'</td></tr>';
-    }).join('')+'</tbody></table></div><p>Read / slots shows stash matches out of occupied slots. Use Review a tab to correct the latest reading.</p>');
+    }).reverse().join('')+'</tbody></table></div><p>Read / slots shows stash matches out of occupied slots. Use Review a tab to correct the latest reading.</p>');
 }
 function panelOf(scan, kind=$('#source').value) {
   const panel=kind==='inventory'?scan?.inventory:scan?.tab?.kind===kind?scan.tab:null;
@@ -833,8 +845,8 @@ function wire() {
     '<p>Closing the dashboard leaves the scanner running. Use Exit in the app or right-click the Atlas Ledger tray icon and choose Exit Atlas Ledger. Only text readings are saved.</p>':'')+
     '<h3>Optional · Watch folder</h3><p>In Edge or Chrome select a dedicated game screenshot folder. Existing images are skipped. New or modified PNGs and JPEGs are processed locally while this page is open. Browser background throttling can delay imports. Use Stop watching to disconnect.</p>'+
     '<h3>2 · Review the subtotal</h3><p>Click a tab to show just that tab. Use checkboxes to combine tabs. Click a price to set a div override. The graph values captured quantities at the selected rates. Earlier totals can be lower if some tabs had not yet been scanned. One Divine Orb always counts as 1 div. If 50 Chaos buy 1 div, for example, enter 0.02 for each Chaos. The saved market snapshot has a fixed date and does not update automatically. Refresh both sides of any transfer or deselect one to avoid counting moved items twice.</p>'+
-    '<p>Choose <b>Stash → … → Refresh socket prices</b> to update socketable quotes from poe.ninja. Enable <b>Use saved prices</b> to apply them. Each physical stack needs to be worth at least 3 Chaos before grouping. Smaller stacks stay visible in Tabs for price overrides and are excluded from totals, sales and exports. A manual item price includes every stack of that item.</p>'+
-    '<h3>3 · Review your loot and wealth</h3><p>Open your stash within three minutes of returning to the hideout. Sessions groups repeated visits to each map and ranks your biggest drops. Click a drop to see the snapshot. All inventory scans includes repeats, deposits and unlinked visits.</p>'+
+    '<p>Choose <b>Stash → … → Refresh socket &amp; jewel prices</b> to update quotes. '+esc(heartHint)+' Enable <b>Use saved prices</b> to apply them. Each socketable stack needs to be worth at least 3 Chaos before grouping. Smaller stacks stay visible in Tabs for price overrides and are excluded from totals, sales and exports. A manual item price includes every stack of that item.</p>'+
+    '<h3>3 · Review your loot and wealth</h3><p>Open your stash within ten minutes of returning to the hideout. Sessions groups repeated visits to each map and ranks your biggest drops. Click a drop to see the snapshot. Map loot groups readings by map, including Expedition logbooks. All inventory scans includes repeats, deposits and unlinked visits. The app remembers your view.</p>'+
     '<p>The desktop app uses local game area times and the Windows idle timer. Tracking settings controls the idle threshold and supplies excluded from map loot. With no game log, timings are estimates. Waystones and tablets never incur automatic costs. Auto-scan controls panel capture. Exit stops tracking.</p>'+
     '<p>Review matches shows icon similarity and flags uncertain slots. Save corrects one reading. Teach also remembers a new icon signature locally. Counts are read again each time. Use Learned items to forget an example.</p>'+
     '<p>Loot uses the previous inventory scan, even when hidden. Each stack counts once when first seen. Only increases count in the same slot. Deposits add nothing. Moving items between slots can make them look new. Open Excluded to check carried quantities. Level 20 Uncut Skill Gems (XX) use 66 Chaos per gem unless you set a div override.</p>'+

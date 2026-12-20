@@ -222,10 +222,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(preview(payload))
             if path == "/api/save":
                 return self.send(self.server.ledger.save(payload))
-            if path == "/api/market":
-                if type(payload) is not bool:
+            if path in ("/api/market", "/api/snapshot-view"):
+                key = "market" if path == "/api/market" else "snapshot_view"
+                if key == "market" and type(payload) is not bool:
                     raise ValueError("Expected a checkbox value.")
-                self.server.data.put("preferences", {"market": payload})
+                if key == "snapshot_view" and payload not in ("loot", "all", "changed"):
+                    raise ValueError("Choose a snapshot view.")
+                with self.server.data.lock:
+                    prefs = self.server.data.read("preferences", {})
+                    prefs[key] = payload
+                    self.server.data.put("preferences", prefs)
                 return self.send({"ok": True})
             if path == "/api/review":
                 return self.send(self.server.data.update_capture(payload))
