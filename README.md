@@ -4,7 +4,7 @@ Atlas Ledger is a local Path of Exile 2 stash and farming tracker for Windows. I
 
 [Build from source](#development) · [Package the Windows app](#portable-windows-build) · [Source layout](#source-layout) · [License](#license)
 
-Version 0.17 adds a combined RUNE balance and separate readings for all five pages. They support Sync, F8, imported screenshots, price refreshes and Farming comparisons. The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
+Version 0.18 tracks level 20 Uncut Skill and Spirit Gems and all 21 Conqueror currencies. GEM supports Sync, F8, screenshot imports and Farming comparisons. The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
 
 ## Start here
 
@@ -15,7 +15,7 @@ Version 0.17 adds a combined RUNE balance and separate readings for all five pag
 
 ### Update a portable installation
 
-Choose **Exit** in each running copy. Each folder has its own history. Extract the new release into a fresh folder and copy the old `local` folder into it, keeping the new `market.json`, `socket_prices.json`, `abyss_prices.json`, `fragment_prices.json` and `expedition_prices.json` if prompted. Your custom prices live in `prices.json`. Keep the old folder as a backup and run only one copy. Check **Stash → Snapshots → Map loot** after startup.
+Choose **Exit** in each running copy. Each folder has its own history. Extract the new release into a fresh folder and copy the old `local` folder into it, keeping the new `market.json`, `socket_prices.json`, `abyss_prices.json`, `fragment_prices.json`, `expedition_prices.json` and `drop_prices.json` if prompted. Your custom prices live in `prices.json`. Keep the old folder as a backup and run only one copy. Check **Stash → Snapshots → Map loot** after startup.
 
 ### Scan while playing
 
@@ -59,6 +59,7 @@ The tracker keeps one balance per recognized layout and cannot distinguish two t
 | Abyss | 21 fixed slots covering bones, Kulemak's Invitation and eight omens. Empty sockets with dim icons are skipped |
 | Delirium | Liquid stacks, including Ancient variants, and the Simulacrum Splinter slot. Temporary crafting slots are skipped |
 | Ritual | Omen stacks. Equipment sockets excluded |
+| GEM | Level 20 Uncut Skill Gems and Uncut Spirit Gems, one per visible XX icon |
 | RUNE | 224 fixed slots across Runes, Kalguuran Runes, Soul Cores, Idols and Ancient Augments |
 | Essences | Selected tiers. Ambiguous matches flagged |
 | Standard and Quad | Estimated occupied cells, which can include multi-cell gear |
@@ -96,7 +97,7 @@ Use **Filters → Change** to show gains or costs. Choose **Add item** or the ro
 
 The **…** beside a snapshot lets you pin, rename, merge into the previous loot snapshot or delete the entry. These changes leave the original scans and future slot comparisons intact.
 
-An Uncut Skill Gem with a confirmed XX counts as one level 20 gem. The tracker values it at 66 Chaos Orbs using the active Chaos rate. If the rate is missing, the gem stays unpriced in div. A manual div price for this gem takes priority. Lower-level gems remain outside the valuation.
+Each Uncut Skill or Spirit Gem needs both matching artwork and a readable XX. Lower levels, cut gems and support gems stay outside the GEM valuation. Each signet counts once per inventory slot.
 
 ## Wealth sessions
 
@@ -108,6 +109,14 @@ An Uncut Skill Gem with a confirmed XX counts as one level 20 gem. The tracker v
 The app totals each item across the tracked inventory and stash before comparing quantities. For example, 10 Divine Orbs in Currency plus 2 in inventory changing to 12 in Currency and none in inventory gives a change of zero. Spending reduces wealth. Purchases, sales and transfers to untracked locations can also affect the change. Atlas Ledger values both balances with the same rates at the time you finish. Later rate changes leave saved results intact.
 
 ## Prices and single-panel farming
+
+### GEM and Conqueror drops
+
+Select **GEM** in **Stash → Sync**. In the hideout, sort the GEM stash by **Gem Level** and scroll to the top with the level 20 section visible. Clear all filters or select **Uncut**. Pause on the tab or press **F8**. Only visible level 20 Uncut Skill and Spirit Gems count. Keep the mouse away from items. Rescan after clearing any tooltips.
+
+The inventory and the two flexible rows of the Currency tab support Sanguar Resin, Thread and Oil, three grades each of iron, hide and gold, Raw Bloodstone, all four Bloodvials, all three Sevira's Signets and Mark of Silas. The 3c socketable minimum does not apply to these drops or gems.
+
+Choose **Stash → … → Refresh GEM + Conquerors prices** for the [poe.ninja exchange](https://poe.ninja/poe2/economy/conquerorsofwraeclast/uncut-gems) estimates in Divines from UncutGems, Forgemarks and Fragments. Mark of Silas uses the [PoE2Economy currency table](https://poe2economy.com/economy/conquerors-of-wraeclast/currency/). Check low-volume estimates before selling. If that table is unavailable, the last verified Mark estimate keeps its original date. A missing quote stays unpriced. Both gem quotes must validate before the main price list is replaced. Prices are cached for ten minutes. Manual prices take priority.
 
 ### Fragments
 
@@ -176,7 +185,7 @@ The inventory reader uses an extra colour check on Delirium liquids. It keeps an
 | `local/map_history.json`, `local/idle.json` | Area timings and observed pause intervals |
 | `local/inventory_history.json` | Compact item and position records as older inventories rotate out of scans.json. Excludes icon signatures and stash contents |
 | `local/inventory.json` | Latest inventory reading, including scan ID, time and stacks |
-| `local/stash/<kind>.json` | Latest usable snapshot per layout. Filenames use currency, fragments, breach, expedition, abyss, delirium, ritual, runes, kalguuran, soulcores, idols, ancient, essence, standard, quad or tablets. A layout-only reading may have no item list |
+| `local/stash/<kind>.json` | Latest usable snapshot per layout. Filenames use currency, fragments, breach, expedition, gems, abyss, delirium, ritual, runes, kalguuran, soulcores, idols, ancient, essence, standard, quad or tablets. A layout-only reading may have no item list |
 | `local/tabs.json`, `local/tab_colors.json` | Local labels and colors from Edit synced tabs |
 | `local/snapshots.json` | Pinned, named, edited and merged snapshots, plus deletion markers. Saved snapshots can outlast the rolling scan history |
 | `local/sync.json` | Supported layouts selected for the last sync |
@@ -186,6 +195,7 @@ The inventory reader uses an extra colour check on Delirium liquids. It keeps an
 | `local/prices.json`, `local/preferences.json` | Unit price overrides and saved-price preference |
 | `local/market.json` | Optional private rate snapshot with provider, timestamp, source links and rates by catalogue ID |
 | `local/fragment_prices.json` | Last verified Fragments and Breach prices in Divines from poe.ninja |
+| `local/drop_prices.json` | Level 20 gem and Conqueror estimates with a separate dated Mark of Silas quote |
 | `local/expedition_prices.json` | Last verified Expedition tab prices in Divines from poe.ninja |
 | `local/abyss_prices.json` | Last verified Abyss prices in Divines from poe.ninja |
 | `local/socket_prices.json` | Optional dated poe.ninja quotes and minimum qualifying stack sizes |
@@ -223,9 +233,9 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -B app.py
 ```
 
-Setup downloads the [pinned TrueDiv archive](https://codeload.github.com/NatanB4/truediv/zip/14c9541ee6a0291dd43a368b8eb852f5bd30670a) and checks recognition data against [templates.sha256.json](templates.sha256.json) and [supplemental-templates.json](supplemental-templates.json). The `--forgemarks` option also fetches Forgemark and Bloodvial icons from the game CDN and verifies them against [forgemark-templates.json](forgemark-templates.json). The `--idols` option verifies three additional poe.ninja idol icons against the supplemental manifest. The `--jewels` option verifies the Heart of the Well icon from the game CDN. The four additional Abyss icons are verified from the same pinned archive. The `--fragments` option adds the three pinned poe.ninja icons for Raven's Reflection and both Triskelions. Ten other fragment icons come from the pinned archive. Eight additional socketable icons come from the pinned archive. The resulting 560 files stay in the ignored `data/` directory. Scanning works offline after setup. Refreshing prices requires internet access.
+Setup downloads the [pinned TrueDiv archive](https://codeload.github.com/NatanB4/truediv/zip/14c9541ee6a0291dd43a368b8eb852f5bd30670a) and checks recognition data against [templates.sha256.json](templates.sha256.json) and [supplemental-templates.json](supplemental-templates.json). The `--forgemarks` option also fetches Conqueror icons from the game CDN and poe.ninja and verifies them against [forgemark-templates.json](forgemark-templates.json). The `--idols` option verifies three additional poe.ninja idol icons against the supplemental manifest. The `--jewels` option verifies the Heart of the Well icon from the game CDN. The four additional Abyss icons are verified from the same pinned archive. The `--fragments` option adds the three pinned poe.ninja icons for Raven's Reflection and both Triskelions. Ten other fragment icons come from the pinned archive. Eight additional socketable icons come from the pinned archive. The resulting 565 files stay in the ignored `data/` directory. Scanning works offline after setup. Refreshing prices requires internet access.
 
-For offline asset setup, supply the pinned archive, the 17 icons from the Forgemark manifest and the jewel, idol and fragment icons with URLs in the supplemental manifest. Use the original filenames in each folder.
+For offline asset setup, supply the pinned archive, the 21 icons from the Forgemark manifest and the jewel, idol and fragment icons with URLs in the supplemental manifest. Use the original filenames in each folder.
 
 ```powershell
 .\.venv\Scripts\python.exe setup_data.py "D:\cache\truediv.zip" --forgemark-dir "D:\cache\icons" --idol-dir "D:\cache\idols" --jewel-dir "D:\cache\jewels" --fragment-dir "D:\cache\fragments"

@@ -207,17 +207,17 @@ class WealthSessionTests(unittest.TestCase):
             self.assertEqual(row["inventory_div"], 0)
             self.assertFalse(row["partial"])
 
-    def test_level_20_gem_uses_chaos_conversion_for_scan_rows_and_wealth(self):
+    def test_level_20_gem_uses_market_divine_rate_for_scan_rows_and_wealth(self):
         gem = stack(1, "uncut-skill-gem-20", "Uncut Skill Gem (Level 20)")
-        self.data.put("market", {"rates": {"chaos": 0.02}})
+        self.data.put("market", {"rates": {"chaos": 0.02, gem["id"]: 3.03}})
         self.data.append(capture([]))
         key = self.start()
         self.data.append(capture([gem]))
         state = self.wealth.state()
-        self.assertAlmostEqual(state["scans"][0]["inventory_div"], 1.32)
-        self.assertAlmostEqual(state["active"]["change_div"], 1.32)
+        self.assertAlmostEqual(state["scans"][0]["inventory_div"], 3.03)
+        self.assertAlmostEqual(state["active"]["change_div"], 3.03)
         self.data.put("prices", {"chaos": 0.01})
-        self.assertAlmostEqual(self.finish(key)["change_div"], 0.66)
+        self.assertAlmostEqual(self.finish(key)["change_div"], 3.03)
         self.data.put("prices", {gem["id"]: 2.5})
         self.assertEqual(self.wealth.state()["scans"][0]["inventory_div"], 2.5)
         self.data.put("prices", {})
@@ -225,7 +225,7 @@ class WealthSessionTests(unittest.TestCase):
         state = self.wealth.state()
         self.assertEqual(state["scans"][0]["unpriced"], 1)
         self.assertTrue(state["scans"][0]["partial"])
-        self.assertAlmostEqual(state["sessions"][0]["change_div"], 0.66)
+        self.assertAlmostEqual(state["sessions"][0]["change_div"], 3.03)
 
     def test_transfer_zero_and_active_survives_restart(self):
         self.data.append(capture([stack(2)], [stack(10)]))

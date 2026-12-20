@@ -10,6 +10,7 @@ from atlas.reader import Reader
 
 ROOT = Path(__file__).resolve().parents[1]
 GEM = "uncut-skill-gem-20"
+SPIRIT = "uncut-spirit-gem-20"
 
 
 def gem_tile(icon, level):
@@ -63,3 +64,8 @@ class SkillGemTests(unittest.TestCase):
         all_cells = report["items"] + report["ignored"]
         self.assertEqual({i["col"] for i in all_cells}, {0, 1, 2})
         self.assertFalse(any(i["id"] == GEM for i in all_cells))
+
+    def test_inventory_recognizes_each_type_only_at_xx(self):
+        report = self.scan([(SPIRIT, "XX"), (GEM, "XIX"), (SPIRIT, "XIX"), (GEM, "XX")])
+        self.assertEqual([(i["col"], i["id"], i["quantity"]) for i in report["items"]],
+                         [(0, SPIRIT, 1), (3, GEM, 1)])

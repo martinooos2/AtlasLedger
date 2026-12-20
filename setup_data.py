@@ -16,13 +16,15 @@ SUPPLEMENT = ROOT / "supplemental-templates.json"
 FORGEMARKS = ROOT / "forgemark-templates.json"
 
 
-def install_icons(manifest, local_icons=None, *, idols=False, fragments=False):
+def install_icons(manifest, local_icons=None, *, idols=False, fragments=False, conquerors=False):
     """Verify cached icons first. Supplying a local folder prevents all downloads."""
-    ninja = idols or fragments
+    ninja = idols or fragments or conquerors
     host = "assets.poe.ninja" if ninja else "web.poecdn.com"
     prefix = "/poe2/items/soulcore/" if idols else "/gen/image/"
     if fragments:
         prefix = ("/poe2/items/mapfragment/", "/poe2/items/stackablecurrency/")
+    if conquerors:
+        prefix = ("/poe2/items/pinnaclekeystackable/", "/poe2/items/stackablecurrency/")
     suffix = ".webp" if ninja else ".png"
     limit = 512 * 1024
     directory = ROOT / "data" / "supplement"
@@ -49,7 +51,7 @@ def install_icons(manifest, local_icons=None, *, idols=False, fragments=False):
         else:
             request = urllib.request.Request(url)
             if ninja:
-                request.add_header("User-Agent", "AtlasLedger/0.17")
+                request.add_header("User-Agent", "AtlasLedger/0.18")
                 request.add_header("Accept", "image/webp")
                 request.add_header("Referer", "https://poe.ninja/")
             with urllib.request.urlopen(request, timeout=30) as source:
@@ -58,11 +60,14 @@ def install_icons(manifest, local_icons=None, *, idols=False, fragments=False):
             raise ValueError(f"Icon checksum failed for {key}")
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
-    print(f"Verified {len(manifest)} templates for {host}.")
+    print(f"Verified {len(manifest)} templates for {'Conquerors' if conquerors else host}.")
 
 
 def install_forgemarks(local_icons=None):
-    install_icons(json.loads(FORGEMARKS.read_text(encoding="utf-8")), local_icons)
+    icons = json.loads(FORGEMARKS.read_text(encoding="utf-8"))
+    for ninja in (False, True):
+        subset = {k: v for k, v in icons.items() if v["file"].endswith(".webp") == ninja}
+        install_icons(subset, local_icons, conquerors=ninja)
 
 
 def install_supplement(source):
@@ -111,7 +116,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archive', nargs='?', type=Path)
     parser.add_argument('--forgemarks', action='store_true',
-                        help='Also fetch missing pinned Forgemark and Bloodvial icons from web.poecdn.com.')
+                        help='Fetch pinned Conqueror icons from the game CDN and poe.ninja.')
     parser.add_argument('--forgemark-dir', type=Path, metavar='FOLDER',
                         help='Use the original CDN filenames from a local folder instead of downloading icons.')
     parser.add_argument('--idols', action='store_true', help='Fetch additional pinned idol icons from poe.ninja.')

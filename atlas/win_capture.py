@@ -218,6 +218,9 @@ def _tab_click(api, token):
     if not round(212 * scale) < y <= round(293 * scale):
         return False
     candidates = frozenset()
+    # GEM's Uncut filter can restore a full reading after a category filter.
+    if round(649 * scale) <= x <= round(839 * scale) and y <= round(283 * scale):
+        candidates |= {"gems"}
     if y <= round(287 * scale):
         if round(111 * scale) <= x <= round(325 * scale):
             candidates |= FRAGMENT_BUTTON

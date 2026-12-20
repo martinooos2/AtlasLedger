@@ -1020,5 +1020,11 @@
     "sha256": "f663c65a9ae1535feb7aa6b4d5169f00aad8a0d0aa9d682a2734a862cf03cd43",
     "category": "SoulCores",
     "cache": "bases"
+  },
+  "uncut-spirit-gem-20": {
+    "name": "Uncut Spirit Gem (Level 20)",
+    "category": "Uncut Spirit Gems",
+    "file": "ab25e9aa3b_UncutSkillGemBuff.png",
+    "sha256": "5c6137d55e1a0f9864ca1c2dabcf63fa42eeabc680823607537bea22a2a91185"
   }
 }

@@ -70,11 +70,11 @@
     "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L1Jhd0Jsb29kc3RvbmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/95008eae0a/RawBloodstone.png"
   },
   "crimson-silver": {
-    "name": "Crimson Silver",
-    "file": "CrimsonSilver.png",
-    "sha256": "d16fdfb6eeef8ff0f83869c3d71396edc07edf1a81af10fd921fa3a554bd360a",
+    "name": "Sanguar Oil",
+    "file": "sanguaroil.webp",
+    "sha256": "791d193509f372f84b568870153c776fcf765d181f92742dad6bc542cb4d6ad5",
     "category": "Forgemarks",
-    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L0NyaW1zb25TaWx2ZXIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/1ebcd536bf/CrimsonSilver.png"
+    "url": "https://assets.poe.ninja/poe2/items/stackablecurrency/sanguaroil.webp"
   },
   "bloodvial-of-rithva": {
     "name": "Bloodvial of Rithva",
@@ -91,18 +91,18 @@
     "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L1Zlcm1pbGlvbkdvbGQiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8cf864d795/VermilionGold.png"
   },
   "crimson-copper": {
-    "name": "Crimson Copper",
-    "file": "CrimsonCopper.png",
-    "sha256": "15f87d010d05a8b127f2228e9a4d1a03fb96aa9eb9d045595d5929220bb49a21",
+    "name": "Sanguar Resin",
+    "file": "sanguarresin.webp",
+    "sha256": "1f881bea040d2dce90105f9d5e51abdc92e8a2d653150bde6916bffbc6e38b96",
     "category": "Forgemarks",
-    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L0NyaW1zb25Db3BwZXIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/20c1c74385/CrimsonCopper.png"
+    "url": "https://assets.poe.ninja/poe2/items/stackablecurrency/sanguarresin.webp"
   },
   "crimson-leather": {
-    "name": "Crimson Leather",
-    "file": "CrimsonLeather.png",
-    "sha256": "bfc359a976b1b591b3399bee63598657fc4541c7368a9441774d0951a5df84bd",
+    "name": "Sanguar Thread",
+    "file": "sanguarthread.webp",
+    "sha256": "772d32b847453a0439cfadb5c25a883da8e20a15d5d77d7d1d4f532fa7410057",
     "category": "Forgemarks",
-    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L0NyaW1zb25MZWF0aGVyIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/f8caa0955a/CrimsonLeather.png"
+    "url": "https://assets.poe.ninja/poe2/items/stackablecurrency/sanguarthread.webp"
   },
   "scarlet-hide": {
     "name": "Scarlet Hide",
@@ -117,5 +117,33 @@
     "sha256": "a10b6e52ce7c0f6349fc56bbae2998fea845a352ff275f30e7870226ad218aa0",
     "category": "Forgemarks",
     "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L0NyaW1zb25Jcm9uIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ca5aa71a65/CrimsonIron.png"
+  },
+  "seviras-second-signet": {
+    "name": "Sevira's Second Signet",
+    "file": "sevirassecondsignet.webp",
+    "sha256": "30359987b78a4eed6fc40abf5333aad2dcef1a1d9f1cdda70cba1627716c2bf9",
+    "category": "Conquerors",
+    "url": "https://assets.poe.ninja/poe2/items/pinnaclekeystackable/sevirassecondsignet.webp"
+  },
+  "seviras-third-signet": {
+    "name": "Sevira's Third Signet",
+    "file": "sevirasthirdsignet.webp",
+    "sha256": "0ed035effb9da83ee0b2ca8ca39afff1b06cc42b7025725d0686645c7e0683d3",
+    "category": "Conquerors",
+    "url": "https://assets.poe.ninja/poe2/items/pinnaclekeystackable/sevirasthirdsignet.webp"
+  },
+  "seviras-first-signet": {
+    "name": "Sevira's First Signet",
+    "file": "sevirasfirstsignet.webp",
+    "sha256": "c67bf2c8051a51994438349a8852e740ceaf8ad9ccc08bfaf9c6af37d3dfe7bf",
+    "category": "Conquerors",
+    "url": "https://assets.poe.ninja/poe2/items/pinnaclekeystackable/sevirasfirstsignet.webp"
+  },
+  "mark-of-silas": {
+    "name": "Mark of Silas",
+    "file": "bloodmooncurrencyitem.webp",
+    "sha256": "23313ecfd8c918a6f56ede89d5bba1628dbb18604d9c84035895ca24a0217dc1",
+    "category": "Conquerors",
+    "url": "https://assets.poe.ninja/poe2/items/stackablecurrency/bloodmooncurrencyitem.webp"
   }
 }

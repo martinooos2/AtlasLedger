@@ -16,7 +16,7 @@ BUILD = ROOT / "build" / "portable"
 NAME = "Atlas Ledger"
 EXAMPLES = ("calibration", "loot_test", "grotto_test", "fortress_test",
             "mire_test", "crop_test", "market", "tabs")
-GUIDE = """Atlas Ledger 0.17   |   Windows
+GUIDE = """Atlas Ledger 0.18   |   Windows
 
 Open and exit
 
@@ -34,8 +34,8 @@ Updating an existing installation
 
 Use Exit in each running copy. Extract the release into a new folder.
 Copy your old local folder into it, keeping the new market.json,
-socket_prices.json, abyss_prices.json, fragment_prices.json and
-expedition_prices.json. Your own prices are saved in prices.json.
+socket_prices.json, abyss_prices.json, fragment_prices.json,
+expedition_prices.json and drop_prices.json. Your own prices are saved in prices.json.
 Keep the original folder as a backup. Run only one copy at a time.
 
 Set up your stash
@@ -49,7 +49,7 @@ Set up your stash
 3. Done syncing means every chosen layout was read. The setup checklist
    pauses inventory tracking and restores Auto-scan when finished.
 4. Stash > Scan log lists each capture. Currency, Fragments, Abyss, Delirium,
-   Ritual, all five RUNE pages, Essences, Breach and Expedition have values.
+   Ritual, all five RUNE pages, GEM, Essences, Breach and Expedition have values.
    Standard, Quad and Tablets show layout estimates only.
 
 Stash > Tabs
@@ -121,7 +121,11 @@ session or F8 is needed. Opening the stash triggers the inventory scan.
 
 Each stack counts once when first seen. Only increases count in the same
 slot. Deposits add nothing. Moving items between slots can make them look new.
-Level 20 Uncut Skill Gems (XX) count at 66 Chaos each with a Chaos rate.
+For GEM, choose Gem Level sorting and scroll to the top. Clear filters or
+select Uncut. Only level 20 Uncut Skill and Spirit Gems (XX) count.
+Choose Stash > … > Refresh GEM + Conquerors prices to update sell estimates
+from poe.ninja and the PoE2Economy estimate for Mark of Silas. Verify
+low-volume prices before selling. Manual prices take priority.
 
 Use the … beside a snapshot to pin, rename, merge into the previous loot
 snapshot or delete it. Original readings remain intact. Add or edit items
@@ -238,6 +242,10 @@ def main():
                                                    "data/supplement/ravens-reflection.webp",
                                                    "data/supplement/breachstone.png",
                                                    "data/supplement/soul-core-of-vizoma.png",
+                                                   "data/supplement/uncut-spirit-gem-20.png",
+                                                   "data/supplement/seviras-first-signet.webp",
+                                                   "data/supplement/crimson-copper.webp",
+                                                   "data/supplement/mark-of-silas.webp",
                                                    "data/supplement/amanamus-gaze.png")):
         parser.error("Install recognition data with setup_data.py --forgemarks --idols --jewels --fragments first.")
     BUILD.mkdir(parents=True, exist_ok=True)

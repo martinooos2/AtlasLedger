@@ -12,11 +12,18 @@ from http.client import HTTPException
 
 from .abyss import _ROWS as _ABYSS_ROWS
 from .augments import GAZES, SHARED_ART
+from .conquerors import CONQUEROR_IDS, SIGNETS
 from .fragments import BREACH_ROWS, EXPEDITION_ROWS, ROWS as _FRAGMENT_ROWS
+from .mark_price import MARK, fetch_mark
+from .reader import GEM_IDS
 
 
 LEAGUE = "Conquerors of Wraeclast"
 GROUPS = ("Runes", "SoulCores", "Idols")
+DROP_GROUPS = ("UncutGems", "Forgemarks", "Fragments")
+DROP_ITEMS = {key: "UncutGems" for key in GEM_IDS} | {
+    key: "Fragments" if key in SIGNETS else "Forgemarks" for key in CONQUEROR_IDS if key != MARK
+}
 _RUNE_PAIRS = {frozenset(pair) for pair in SHARED_ART.items()}
 ABYSS_GROUPS = ("Abyss", "Ritual", "Fragments")
 ABYSS_ITEMS = {key: ("Ritual" if key.startswith("omen-") else
@@ -52,7 +59,7 @@ def _positive(value):
 def _get(group):
     endpoint = JEWELS if group == "UniqueJewels" else ENDPOINT
     url = f"{endpoint}?league={quote(LEAGUE)}&type={group}"
-    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.17"})
+    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.18"})
     with urlopen(req, timeout=12) as res:
         body = res.read(_LIMIT + 1)
     if len(body) > _LIMIT:
@@ -172,6 +179,13 @@ def parse_expedition(sheets, catalog):
     return _stash_quotes(sheets, catalog, EXPEDITION_GROUPS, EXPEDITION_ITEMS)
 
 
+def parse_drops(sheets, catalog):
+    cache = _stash_quotes(sheets, catalog, DROP_GROUPS, DROP_ITEMS)
+    if not set(GEM_IDS).issubset(cache["rates"]):
+        raise ValueError("Both level 20 gem prices are required.")
+    return cache
+
+
 def market_data(data):
     """Overlay same-league quotes in memory. Leave custom and base prices on disk intact."""
     market = data.read("market", None)
@@ -180,7 +194,8 @@ def market_data(data):
     newest = {}
     for key, file, eligible in (("sockets", "socket_prices", None), ("abyss", "abyss_prices", ABYSS_ITEMS),
                                 ("fragments", "fragment_prices", FRAGMENT_AND_BREACH),
-                                ("expedition", "expedition_prices", EXPEDITION_ITEMS)):
+                                ("expedition", "expedition_prices", EXPEDITION_ITEMS),
+                                ("drops", "drop_prices", DROP_ITEMS)):
         cache = data.read(file, None)
         if not cache or cache.get("league") != LEAGUE:
             continue
@@ -195,7 +210,13 @@ def market_data(data):
                 if cache["as_of"] >= newest.get(item, ""):
                     market["rates"][item] = rate
                     newest[item] = cache["as_of"]
-            if key == "fragments":
+            if key == "drops":
+                mark = cache.get("mark")
+                if mark and _positive(mark.get("divine")):
+                    market["rates"][MARK] = mark["divine"]
+                market[key] = dict(as_of=cache["as_of"], count=len(rates) + int(bool(mark)),
+                                   mark=mark, mark_unavailable=cache.get("mark_unavailable", False))
+            elif key == "fragments":
                 market[key] = dict(as_of=cache["as_of"], count=len(rates.keys() & FRAGMENT_ITEMS.keys()))
                 if not CATALYST_IDS.isdisjoint(rates):
                     market["breach"] = dict(as_of=cache["as_of"], count=len(rates.keys() & BREACH_ITEMS.keys()))
@@ -216,6 +237,23 @@ def refresh_fragments(data, catalog):
 
 def refresh_expedition(data, catalog):
     return _refresh_stash(data, catalog, "expedition_prices", EXPEDITION_GROUPS, parse_expedition)
+
+
+def refresh_drops(data, catalog):
+    def parse(sheets, catalog):
+        fresh = parse_drops(sheets, catalog)
+        # The exchange overview often omits this rare drop. A missing
+        # reference must never block the two gems or the other currencies.
+        if MARK in catalog:
+            try:
+                fresh["mark"] = fetch_mark()
+            except (OSError, HTTPException, ValueError, KeyError, TypeError, ArithmeticError, RecursionError):
+                old = data.read("drop_prices", {})
+                if old.get("league") == LEAGUE and old.get("mark"):
+                    fresh["mark"] = old["mark"]
+                fresh["mark_unavailable"] = True
+        return fresh
+    return _refresh_stash(data, catalog, "drop_prices", DROP_GROUPS, parse)
 
 
 def _refresh_stash(data, catalog, file, groups, parse):

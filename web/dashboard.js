@@ -33,11 +33,11 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
   const icon=k=>'<svg class="uiIcon '+k+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
   const colors={currency:'#966b19',fragments:'#77716a',abyss:'#495d1b',ritual:'#8d246e',runes:'#516c96',essence:'#692362',
     kalguuran:'#425781',soulcores:'#593f50',idols:'#3a6068',ancient:'#514872',
-    delirium:'#58595e',breach:'#942070',expedition:'#59651d',inventory:'#3e6253',standard:'#474a36',quad:'#626b23',tablets:'#575556'};
+    delirium:'#58595e',breach:'#942070',expedition:'#59651d',gems:'#366859',inventory:'#3e6253',standard:'#474a36',quad:'#626b23',tablets:'#575556'};
   const glyphs={currency:'divine',fragments:'ancient-crisis-fragment',abyss:'preserved-cranium',ritual:'omen-of-amelioration',runes:'greater-desert-rune',
     kalguuran:'warding-rune-of-symbiosis',soulcores:'soul-core-of-azcapa',idols:'owl-idol',ancient:'raven-touched-shard',
-    delirium:'ancient-liquid-envy',essence:'perfect-essence-of-the-body',breach:'flesh-catalyst',expedition:'verisium',inventory:'wisdom',tablets:'breach-splinter'};
-  const groupedTabs=['fragments','breach','expedition',...runePages];
+    delirium:'ancient-liquid-envy',essence:'perfect-essence-of-the-body',breach:'flesh-catalyst',expedition:'verisium',gems:'uncut-skill-gem-20',inventory:'wisdom',tablets:'breach-splinter'};
+  const groupedTabs=['fragments','breach','expedition','gems',...runePages];
   const category=i=>groupedTabs.includes(i.kind)?labels[i.kind]:db.categories?.[i.id]||'Other';
   const tabColor=k=>/^#[0-9a-f]{6}$/i.test(db.tab_colors?.[k])?db.tab_colors[k]:colors[k];
   const image=id=>catalog.has(id)?'<img alt="" src="/icon/'+encodeURIComponent(id)+'">':'<span class="blank">?</span>';
@@ -339,9 +339,12 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
       (snap?'<th class="actCol">Actions</th>':'');
     const line=(i,n)=>{
       const ok=valid(i), text=i.name==='Unknown'&&i.review_reason?i.review_reason:i.name;
-      const estimate=heartQuote(i.id)!=null&&i.price===rate(i);
+      const mark=i.id==='mark-of-silas'&&market&&!Object.hasOwn(prices,i.id)&&db.market.drops?.mark;
+      const estimate=i.price===rate(i)&&(mark?
+        'PoE2Economy · '+date(mark.as_of)+' · Volume '+num(mark.volume)+'. Check the exchange before selling.':
+        heartQuote(i.id)!=null?heartHint:'');
       const unitHtml=ok?(i.price==null?'<span class="muted">Unpriced</span>':unit(i)+
-        (estimate?'<small class="estimate" title="'+esc(heartHint)+'"> est.</small>':'')):'Review';
+        (estimate?'<small class="estimate" title="'+esc(estimate)+'">'+(mark&&mark.volume<5?' low volume':' est.')+'</small>':'')):'Review';
       const action=ok?'focus':'correct';
       const totalCell=i.belowMinimum?
         '<td class="muted" title="Stack below 3 Chaos. Click the unit price to override.">Below 3c</td>':

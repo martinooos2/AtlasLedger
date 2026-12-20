@@ -17,6 +17,7 @@ from .panels import RUNE_NAMES
 from .abyss import _ROWS as _ABYSS_ROWS
 from .delirium import _ROWS as _DELIRIUM_ROWS
 from .fragments import SQUARES as _FIXED_PAGES
+from .gems import gem_offset
 
 
 _WIDTH, _HEIGHT = 890, 1100
@@ -144,6 +145,15 @@ def scan_tab(raw: bytes | Image.Image) -> dict:
     if not stash_header(r, g, b):
         return _unknown()
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    # Rows of identical gems can produce a false quad grid match.
+    dy = gem_offset(gray)
+    if dy is not None:
+        return {
+            "kind": "gems", "name": "GEM",
+            "detail": "Level 20 Uncut Skill and Spirit Gems only.",
+            "rect": {"left": round(22 * scale), "top": round((215 + dy) * scale),
+                     "width": round(_SIDE * scale), "height": round(_SIDE * scale)},
+        }
     horizontal = gray[:, 25:850].mean(axis=1)
     candidates = [(np.ptp(horizontal[y + 838:y + 850]), y) for y in (168, 215)]
     contrast, top = max(candidates)

@@ -9,9 +9,6 @@ from .scans import LocalData, _latest_tabs
 from .socket_prices import HEART, market_data
 
 
-CHAOS_QUOTES = {"uncut-skill-gem-20": 66}
-
-
 def tab_names(data, changes=None):
     with data.lock:
         names = {k: "" for k in TAB_ORDER}
@@ -82,6 +79,10 @@ def _rates(data):
         provider = " · ".join(str(market[k]) for k in ("provider", "title", "as_of") if k in market) or "Saved prices"
         if market.get("forgemarks_as_of"):
             provider += " · Forgemarks " + market["forgemarks_as_of"]
+        if drops := market.get("drops"):
+            provider += " · GEM + Conquerors · poe.ninja " + drops["as_of"]
+            if drops.get("mark"):
+                provider += " · Mark of Silas · PoE2Economy " + drops["mark"]["as_of"]
         for key in ("abyss", "fragments", "expedition"):
             if market.get(key):
                 label = "Fragments + Breach" if key == "fragments" and market.get("breach") else key.capitalize()
@@ -102,16 +103,13 @@ def _rates(data):
                 rates.minimums[key] = sockets["minimums"][key]
             else:
                 rates.pop(key, None)
-    quotes = dict(CHAOS_QUOTES)
     if sockets and sockets.get("heart"):
-        quotes[HEART] = sockets["heart"]["chaos"]
         provider += " · Heart of the Well (generic estimate) " + sockets["heart"]["as_of"]
-    for key, quantity in quotes.items():
-        if key not in overrides:
+        if HEART not in overrides:
             if rates.get("chaos", 0) > 0:
-                rates[key] = quantity * rates["chaos"]
+                rates[HEART] = sockets["heart"]["chaos"] * rates["chaos"]
             else:
-                rates.pop(key, None)
+                rates.pop(HEART, None)
     return rates, provider
 
 

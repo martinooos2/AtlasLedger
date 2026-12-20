@@ -8,7 +8,7 @@ const amount = x => num(x) + ' <small>div</small>';
 const signed = n => (n>0?'+':'')+num(n);
 const runeNames = {runes:'Runes',kalguuran:'Kalguuran Runes',soulcores:'Soul Cores',idols:'Idols',ancient:'Ancient Augments'};
 const runePages = Object.keys(runeNames);
-const labels = {inventory:'Inventory',currency:'Currency',fragments:'Fragments',abyss:'Abyss',delirium:'Delirium',ritual:'Ritual',...runeNames,essence:'Essence',breach:'Breach',expedition:'Expedition',tablets:'Tablets',quad:'Quad',standard:'Standard'};
+const labels = {inventory:'Inventory',currency:'Currency',fragments:'Fragments',abyss:'Abyss',delirium:'Delirium',ritual:'Ritual',...runeNames,essence:'Essence',breach:'Breach',expedition:'Expedition',gems:'GEM',tablets:'Tablets',quad:'Quad',standard:'Standard'};
 const token = $('meta[name=atlas]').content;
 let db, prices, catalog, selected = new Set(), toastTimeout;
 let pair = [null,null], excluded=new Set(), saving=false, saved=false, busy=0, previewSeq=0, timer, startTime, importBusy=false;
@@ -16,7 +16,6 @@ const valid = r => r.id && !r.pending && r.quantity != null;
 const pending = panel => panel.items.filter(r=>!valid(r)).length;
 let market=false;
 const crops=new Map();
-const chaosQuote = id => Object.hasOwn(prices,id) ? null : db.chaos_quotes?.[id] ?? null;
 const heartHint='poe.ninja lists a general Heart of the Well price. The unidentified value is an estimate.';
 function heartQuote(id) {
   const ref=market&&db.market?.sockets?.heart;
@@ -32,7 +31,7 @@ function belowSocketMinimum(item) {
 function rate(r) {
   if(r.name==='Divine Orb') return 1;
   if(Object.hasOwn(prices,r.id)) return prices[r.id];
-  const quote=chaosQuote(r.id)??heartQuote(r.id)??(market?db.market.sockets?.chaos?.[r.id]:null);
+  const quote=heartQuote(r.id)??(market?db.market.sockets?.chaos?.[r.id]:null);
   if(quote!=null) {
     const chaos=chaosRate();
     return chaos>0?quote*chaos:null;
@@ -47,6 +46,9 @@ function marketLabel() {
     const name=k==='fragments'&&db.market.breach?'Fragments + Breach':labels[k];
     return name+' · poe.ninja · '+stamp(db.market[k].as_of);
   });
+  const drops=db.market.drops;
+  if(drops)tabs.push('GEM + Conquerors · poe.ninja · '+stamp(drops.as_of));
+  if(drops?.mark)tabs.push('Mark of Silas · PoE2Economy · '+stamp(drops.mark.as_of));
   const jewel=sockets?.heart&&'Heart of the Well est. '+num(sockets.heart.chaos,2)+'c · '+stamp(sockets.heart.as_of);
   if(sockets && provider===sockets.provider && as_of===sockets.as_of && !forge)
     return [provider,title||sockets.league,stamp(as_of),'Sockets ≥3c per stack',jewel,...tabs].filter(Boolean).join(' · ');
@@ -54,13 +56,13 @@ function marketLabel() {
   return [provider,title||sockets?.league,stamp(as_of),forge&&'Forgemarks '+stamp(forge),socketLabel,jewel,...tabs].filter(Boolean).join(' · ');
 }
 function setRefreshing(disabled) {
-  for(const button of $$('#refresh,#refreshSockets,#refreshAbyss,#refreshFragments,#refreshExpedition'))button.disabled=disabled;
+  for(const button of $$('#refresh,#refreshSockets,#refreshAbyss,#refreshDrops,#refreshFragments,#refreshExpedition'))button.disabled=disabled;
 }
 async function refreshPrices(button,key,endpoint) {
-  const label=button.textContent, name=key==='fragments'?'Fragments + Breach':labels[key]||'socket and jewel';
+  const label=button.textContent, name=key==='drops'?'GEM + Conquerors':key==='fragments'?'Fragments + Breach':labels[key]||'socket and jewel';
   setRefreshing(true);
   button.textContent='Refreshing prices…';
-  notify('Checking '+name+' prices from poe.ninja…');
+  notify('Checking '+name+' prices…');
   try {
     const updated=await api(endpoint,{action:'refresh'});
     // Keep an explicit opt-out, including when there was no previous price list.
@@ -71,6 +73,12 @@ async function refreshPrices(button,key,endpoint) {
     if(current()==='farm') recalc();
     if(current()==='history') {refreshWealth(); refreshActivity();}
     const hint=market?'':' Turn on Use saved prices to apply them.';
+    if(key==='drops') {
+      const drops=updated.drops;
+      const warning=drops.mark_unavailable?' Mark of Silas unavailable. Any earlier estimate was kept.':'';
+      notify(num(drops.count)+' GEM + Conquerors prices · '+date(drops.as_of)+warning+hint);
+      return;
+    }
     if(key!=='sockets') {
       const groups=key==='fragments'&&updated.breach?['fragments','breach']:[key];
       const counts=groups.map(k=>labels[k]+' '+num(updated[k].count)).join(' · ');
@@ -106,12 +114,12 @@ const empty = (s,n=7) => '<tr><td class="empty" colspan="'+n+'">'+esc(s)+'</td><
 const cell = i => '<div class="cell">'+(catalog.has(i.id) ? '<img alt="" src="/icon/'+encodeURIComponent(i.id)+'">' : '<span class="blank">?</span>')+esc(i.name==='Unknown' && i.review_reason ? i.review_reason : i.name)+'</div>';
 function priceInput(i) {
   if(i.name==='Divine Orb') return '1';
-  const value=rate(i), quote=chaosQuote(i.id), custom=Object.hasOwn(prices,i.id);
-  const hint=custom?'Manual override':quote!=null?quote+' Chaos per gem. Set a Chaos Orb rate to convert to div.':
+  const value=rate(i), custom=Object.hasOwn(prices,i.id);
+  const hint=custom?'Manual override':
     value==null?'Set unit price':marketLabel();
   return '<input type="number" step="any" min="0" max="1000000000000" placeholder="Set rate" class="'+(custom?'editprice':'')+
     '" title="'+esc(hint)+'" aria-label="'+esc(i.name)+' div per item" data-price="'+esc(i.id)+'" value="'+
-    (value==null?'':Number(value.toPrecision(6)))+'">'+(quote!=null?'<small class="gemQuote">'+esc(quote)+'c · XX</small>':'');
+    (value==null?'':Number(value.toPrecision(6)))+'">';
 }
 const dataSet = () => ({live:db.scans, test:db.calibration, ...db.map_tests})[$('#dataset').value];
 const mapSamples = () => Object.values(db.map_tests).flat();
@@ -256,7 +264,7 @@ function gameCapture() {
     const batch=db.capture.sync;
     if(batch.phase==='active') {sync({action:'cancel'});return;}
     const choice=k=>'<label class="syncChoice"><input type="checkbox" data-sync-kind="'+k+'" '+(batch.targets.includes(k)?'checked':'')+'>'+
-      '<strong>'+esc(stashName(k))+'</strong><small>'+esc(k==='breach'?'Catalysts':stashName(k)===labels[k]?'':labels[k])+'</small></label>';
+      '<strong>'+esc(stashName(k))+'</strong><small>'+esc(k==='breach'?'Catalysts':k==='gems'?'Level 20 · Uncut':stashName(k)===labels[k]?'':labels[k])+'</small></label>';
     modal('Sync affinity tabs',
       '<p>Pick the pages to scan. Your selection is saved for next time. Tab colours can vary.</p>'+
       '<div class="syncGrid">'+possible.filter(k=>!runePages.includes(k)).map(choice).join('')+'</div>'+
@@ -801,6 +809,7 @@ function wire() {
   $('#refreshSockets').onclick=e=>refreshPrices(e.currentTarget,'sockets','socket-prices');
   $('#refreshAbyss').onclick=e=>refreshPrices(e.currentTarget,'abyss','abyss-prices');
   $('#refreshFragments').onclick=e=>refreshPrices(e.currentTarget,'fragments','fragment-prices');
+  $('#refreshDrops').onclick=e=>refreshPrices(e.currentTarget,'drops','drop-prices');
   $('#refreshExpedition').onclick=e=>refreshPrices(e.currentTarget,'expedition','expedition-prices');
   $('#tracking').onclick=openTracking;
   $('#reviewMatches').onclick=()=>openReview();
@@ -874,6 +883,7 @@ function wire() {
     '<p>Closing the dashboard leaves the scanner running. Use Exit in the app or right-click the Atlas Ledger tray icon and choose Exit Atlas Ledger. Only text readings are saved.</p>':'')+
     '<h3>Optional · Watch folder</h3><p>In Edge or Chrome select a dedicated game screenshot folder. Existing images are skipped. New or modified PNGs and JPEGs are processed locally while this page is open. Browser background throttling can delay imports. Use Stop watching to disconnect.</p>'+
     '<h3>2 · Review the subtotal</h3><p>Click a tab to show just that tab. Use checkboxes to combine tabs. Click a price to set a div override. The graph values captured quantities at the selected rates. Earlier totals can be lower if some tabs had not yet been scanned. One Divine Orb always counts as 1 div. If 50 Chaos buy 1 div, for example, enter 0.02 for each Chaos. The saved market snapshot has a fixed date and does not update automatically. Refresh both sides of any transfer or deselect one to avoid counting moved items twice.</p>'+
+    '<p>For <b>GEM</b>, sort by <b>Gem Level</b> and scroll to the top. Clear the filters or select <b>Uncut</b>. Only visible level 20 (XX) Uncut Skill and Spirit Gems count. Use <b>Stash → … → Refresh GEM + Conquerors prices</b> for both gem types, Sanguar materials, Bloodvials, signets and other Conqueror drops.</p>'+
     '<p>Select <b>Fragments</b>, <b>Breach</b> or <b>Expedition</b> in Sync, or press F8 with the tab open. In Fragments, open the <b>Fragments</b> page. Tablets and Trials are excluded. In Breach, open <b>Catalysts</b>. This includes regular and refined catalysts and the three slots above them. Wombgifts are excluded.</p>'+
     '<p>Under <b>Stash → …</b>, choose <b>Refresh Fragments + Breach prices</b> to update both tabs together. Choose <b>Refresh Expedition prices</b> for Expedition and Verisium items.</p>'+
     '<p>Choose <b>Stash → … → Refresh Abyss prices</b> to check prices for bones, omens and Kulemak’s Invitation. Open your Abyss tab and press F8 to update the quantities. Click an unpriced item’s price cell to set a manual value.</p>'+
@@ -882,7 +892,7 @@ function wire() {
     '<h3>3 · Review your loot and wealth</h3><p>Open your stash within ten minutes of returning to the hideout. Sessions groups repeated visits to each map and ranks your biggest drops. Click a drop to see the snapshot. Map loot groups readings by map, including Expedition logbooks. All inventory scans includes repeats, deposits and unlinked visits. The app remembers your view.</p>'+
     '<p>The desktop app uses local game area times and the Windows idle timer. Tracking settings controls the idle threshold and supplies excluded from map loot. With no game log, timings are estimates. Waystones and tablets never incur automatic costs. Auto-scan controls panel capture. Exit stops tracking.</p>'+
     '<p>Review matches shows icon similarity and flags uncertain slots. Save corrects one reading. Teach also remembers a new icon signature locally. Counts are read again each time. Use Learned items to forget an example.</p>'+
-    '<p>Loot uses the previous inventory scan, even when hidden. Each stack counts once when first seen. Only increases count in the same slot. Deposits add nothing. Moving items between slots can make them look new. Open Excluded to check carried quantities. Level 20 Uncut Skill Gems (XX) use 66 Chaos per gem unless you set a div override.</p>'+
+    '<p>Loot uses the previous inventory scan, even when hidden. Each stack counts once when first seen. Only increases count in the same slot. Deposits add nothing. Moving items between slots can make them look new. Open Excluded to check carried quantities.</p>'+
     '<p>For a wealth session, refresh all supported stash tabs and inventory before starting and again before saving. Totals include all tracked panels regardless of your sidebar filters. Session files are in local/sessions. Test scans stay separate.</p>'+
     '<h3>Manage snapshots</h3><p>Use the menu beside a snapshot to pin, rename, merge into the previous map or delete it from this list. These changes do not affect the original scans. Duration uses active map time where available. Export to strategy opens a Farming draft.</p>'+
     '<h3>4 · Measure a farming run</h3><p>In Farming, choose two saved scans or screenshots of the same inventory or specialist tab. Start the timer or enter minutes. Check the stacks, uncheck transfers and enter all map and tablet costs. Save one session to local/farming.jsonl. Test scans cannot be saved as income. Their rates share the local price list.</p>'+

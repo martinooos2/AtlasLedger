@@ -27,9 +27,11 @@ from .augments import SHARED_ART, SHARED_IDS
 from .ignore import mark_ignored
 from .liquids import verify_liquids
 from .essence_colour import verify_essences
+from .conquerors import verify_conquerors
 
 
 MAX_IMAGE_BYTES = 32 * 1024 * 1024
+GEM_IDS = ("uncut-skill-gem-20", "uncut-spirit-gem-20")
 MAX_PIXELS = 40_000_000
 MAX_SIDE = 10_000
 _POSITIONS = tuple((r, c) for r in range(5) for c in range(12))
@@ -206,29 +208,46 @@ def _verify_hearts(grid, items, jewel, template):
                         review_reason="Check Heart of the Well artwork and identification")
 
 
-def _verify_skill_gems(grid, items, gem, template):
+def _gem_match(reader, cell):
+    # A large numeral can obscure the icon. Compare the upper artwork
+    # separately and reject ambiguous matches between the two types.
+    art = _gem_art(cell)[:49]
+    matches = sorted((float(cv2.matchTemplate(art, template, cv2.TM_CCOEFF_NORMED).max()), key)
+                     for key, template in reader._gem_templates.items())
+    if not matches or matches[-1][0] < .84 or (len(matches) > 1 and matches[-1][0] - matches[-2][0] < .04):
+        return None, None
+    score, key = matches[-1]
+    return reader._catalog.get(key), score
+
+
+def verify_xx_gem(reader, cell):
+    if read_level(cell, strict=True, intact=True) != 20:
+        return None, None
+    return _gem_match(reader, cell)
+
+
+def _verify_gems(reader, grid, items):
     """Uncut gems reuse the same art across levels and carry no stack count."""
     h, w = grid.shape[:2]
     for item in items:
-        if item["id"] not in (None, gem.id):
+        if item["id"] is not None and item["id"] not in GEM_IDS:
             continue
         r, c = item["row"], item["col"]
         cell = grid[round(r*h/5):round((r+1)*h/5), round(c*w/12):round((c+1)*w/12)]
         level = read_level(cell, strict=True, intact=True)
-        if item["id"] == gem.id:
+        if item["id"] in GEM_IDS:
             # Never keep a generic art match when the numeral is unclear.
             item.update(id=None, name="Unknown", quantity=None, pending=True)
         if level is None:
             continue
-        # A large numeral can lower the whole-icon correlation enough to
-        # lose a real match. Check the unobstructed top of the gem instead.
-        score = float(cv2.matchTemplate(_gem_art(cell)[:49], template, cv2.TM_CCOEFF_NORMED).max())
-        if score < .84:
+        gem, score = _gem_match(reader, cell)
+        if gem is None:
             continue
         if level == 20:
             item.update(id=gem.id, name=gem.name, quantity=1, pending=False, confidence=round(score, 4))
         else:
-            item.update(name="Skill gem", ignored=True, pending=False, quantity=None)
+            label = "Spirit gem" if gem.id == "uncut-spirit-gem-20" else "Skill gem"
+            item.update(name=label, ignored=True, pending=False, quantity=None)
 
 
 class AtlasCatalog(LocalCatalog):
@@ -285,7 +304,7 @@ class Reader:
             if template and not self._catalog.get(key):
                 name = "Ancient Rune of " + key.removeprefix("ancient-rune-of-").title()
                 self._catalog.extra[key] = replace(template, id=key, name=name)
-        self._skill_gem = self._catalog.get("uncut-skill-gem-20")
+        self._gem_templates = {}
         self._heart = self._catalog.get("heart-of-the-well-unidentified")
         if self._heart:
             with Image.open(self._heart.icon_path) as source:
@@ -293,12 +312,15 @@ class Reader:
                 icon = Image.new("RGB", rgba.size, (43, 2, 2))
                 icon.paste(rgba, mask=rgba.getchannel("A"))
                 self._heart_template = _gem_art(_bgr(icon))[6:-6, 6:-6].copy()
-        if self._skill_gem:
-            with Image.open(self._skill_gem.icon_path) as source:
+        for key in GEM_IDS:
+            gem = self._catalog.get(key)
+            if not gem:
+                continue
+            with Image.open(gem.icon_path) as source:
                 rgba = source.convert("RGBA")
                 icon = Image.new("RGB", rgba.size, (1, 1, 29))
                 icon.paste(rgba, mask=rgba.getchannel("A"))
-                self._skill_template = _gem_art(_bgr(icon))[8:44, 8:62].copy()
+                self._gem_templates[key] = _gem_art(_bgr(icon))[8:44, 8:62].copy()
         self._lock = Lock()
 
     def catalog(self) -> list[dict]:
@@ -316,10 +338,11 @@ class Reader:
             items = [_item(item) for item in result.items]
             verify_liquids(self, bgr, items)
             verify_essences(self, bgr, items)
-            if self._skill_gem:
-                _verify_skill_gems(bgr, items, self._skill_gem, self._skill_template)
+            if self._gem_templates:
+                _verify_gems(self, bgr, items)
             items = group_gear(bgr, items)
             mark_ignored(bgr, items)
+            verify_conquerors(self, bgr, items)
             if learning:
                 h, w = bgr.shape[:2]
 
@@ -328,6 +351,8 @@ class Reader:
                     return bgr[round(r*h/5):round((r+1)*h/5), round(c*w/12):round((c+1)*w/12)]
 
                 learning.annotate("inventory", items, crop, self._reader)
+                # Learning can resolve the icon but cannot supply a missing level.
+                _verify_gems(self, bgr, [i for i in items if i.get("learned") and i["id"] in GEM_IDS])
             for item in items:
                 if item["id"] in SHARED_IDS:
                     item.update(id=None, name="Unknown", quantity=None, pending=True,

@@ -207,7 +207,9 @@ class GameWindowTests(unittest.TestCase):
                         else:
                             self.assertIsInstance(gesture, frozenset)
                             self.assertEqual(gesture - {"fragments", "breach"}, {page})
-            for x, y in ((485, 258), (568, 258), (650, 258), (527, 298)):
+            for x, y in ((650, 258), (742, 233)):
+                self.assertEqual(wc._tab_click(self.api, token), {'gems'})
+            for x, y in ((485, 258), (568, 258), (850, 258), (527, 298)):
                 self.assertFalse(wc._tab_click(self.api, token))
         self.api.GetDC.assert_not_called()
 

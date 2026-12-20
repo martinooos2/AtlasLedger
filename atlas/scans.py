@@ -16,6 +16,7 @@ from .abyss import read_abyss
 from .fragments import LAYOUTS, read_fixed_page
 from .panels import TAB_ORDER
 from .currency import read_currency
+from .gems import read_gems
 from .delirium import read_delirium
 from .special import read_special
 
@@ -61,6 +62,8 @@ class Scanner:
         kind = tab["kind"]
         if kind == "currency":
             tab.update(read_currency(self.reader, raw))
+        elif kind == "gems":
+            tab.update(read_gems(self.reader, raw))
         elif kind == "abyss":
             tab.update(read_abyss(self.reader, raw))
         elif kind in LAYOUTS:

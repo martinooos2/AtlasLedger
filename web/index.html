@@ -113,6 +113,7 @@
             <button id="watch">Watch folder</button>
             <button id="download" type="button">Export selected CSV</button>
             <button id="viewTrend">Show wealth graph</button>
+            <button type="button" id="refreshDrops" title="Update level 20 Uncut Skill and Spirit Gems and Conqueror currencies. Prices are cached for ten minutes.">Refresh GEM + Conquerors prices</button>
             <button type="button" id="refreshFragments" title="Check poe.ninja prices for Fragments and Breach catalysts. Quotes are cached for ten minutes.">Refresh Fragments + Breach prices</button>
             <button type="button" id="refreshExpedition" title="Check poe.ninja prices for Expedition and Verisium items. Quotes are cached for ten minutes.">Refresh Expedition prices</button>
             <button type="button" id="refreshAbyss" title="Check poe.ninja prices for Abyss bones, omens and Kulemak’s Invitation. Quotes are cached for ten minutes.">Refresh Abyss prices</button>
@@ -136,7 +137,7 @@
     <div class="line"><button id="recent" disabled>Use last two scans</button><button id="reset">New session</button><button class="primary" id="save" disabled>Save session</button></div>
   </div>
   <div class="panel setup">
-    <label>Panel<select id="source"><option value="inventory">Inventory</option><option value="currency">Currency</option><option value="fragments">Fragments</option><option value="breach">Breach</option><option value="expedition">Expedition</option><option value="abyss">Abyss</option><option value="delirium">Delirium</option><option value="ritual">Ritual</option><optgroup label="RUNE"><option value="runes">Runes</option><option value="kalguuran">Kalguuran Runes</option><option value="soulcores">Soul Cores</option><option value="idols">Idols</option><option value="ancient">Ancient Augments</option></optgroup><option value="essence">Essence</option></select></label>
+    <label>Panel<select id="source"><option value="inventory">Inventory</option><option value="currency">Currency</option><option value="fragments">Fragments</option><option value="breach">Breach</option><option value="expedition">Expedition</option><option value="gems">GEM · Level 20</option><option value="abyss">Abyss</option><option value="delirium">Delirium</option><option value="ritual">Ritual</option><optgroup label="RUNE"><option value="runes">Runes</option><option value="kalguuran">Kalguuran Runes</option><option value="soulcores">Soul Cores</option><option value="idols">Idols</option><option value="ancient">Ancient Augments</option></optgroup><option value="essence">Essence</option></select></label>
     <label>Strategy<input id="strategy" value="Delirium" list="strategies" maxlength="100"></label>
     <datalist id="strategies"><option>Delirium</option><option>Grand Mirror</option><option>Simulacrum</option><option>Breach</option><option>Expedition</option><option>Ritual</option><option>Abyss</option><option>Citadel rushing</option></datalist>
     <label>Maps / runs<input id="maps" type="number" value="1" min="1"></label>
@@ -194,7 +195,7 @@
   <div id="histstats" class="panel"></div>
   <div class="scroll"><table id="entries"><thead><tr><th>Strategy</th><th>Saved</th><th>Runs</th><th>Minutes</th><th>Costs</th><th>Net div</th><th>Div / h</th><th></th></tr></thead><tbody></tbody></table></div>
 </main>
-<footer><span>Atlas Ledger &nbsp; / &nbsp; 0.17</span><span id="foot">Local text storage · local/scans.json</span></footer>
+<footer><span>Atlas Ledger &nbsp; / &nbsp; 0.18</span><span id="foot">Local text storage · local/scans.json</span></footer>
 <dialog id="dialog"><div class="spread"><h2 id="dtitle"></h2><button class="circle" id="close" aria-label="Close dialog">×</button></div><div id="body"></div></dialog>
 <datalist id="catalog"></datalist>
 </body></html>

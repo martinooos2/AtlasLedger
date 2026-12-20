@@ -15,18 +15,19 @@ from threading import Event
 from urllib.parse import unquote, urlsplit
 
 from atlas.ledger import Ledger, preview
-from atlas.reader import MAX_IMAGE_BYTES
+from atlas.reader import GEM_IDS, MAX_IMAGE_BYTES
+from atlas.conquerors import CONQUEROR_IDS
 from atlas.scans import LocalData, Scanner
 from atlas.snapshots import Snapshots
 from atlas.socket_prices import (ABYSS_ITEMS, market_data, refresh as refresh_sockets, refresh_abyss,
-                                 refresh_expedition, refresh_fragments)
+                                 refresh_drops, refresh_expedition, refresh_fragments)
 from atlas.tracking import Tracking
 from atlas.learning import ItemLearning
 from atlas.maplog import MapLog
 from atlas.idle import IdleLog
 from atlas.live import LiveCapture
 from atlas.panels import ITEM_PANELS, SYNC_TABS
-from atlas.wealth import CHAOS_QUOTES, WealthSessions, tab_names
+from atlas.wealth import WealthSessions, tab_names
 
 ROOT = Path(__file__).resolve().parent
 # PyInstaller stores read-only resources in _internal. Keep the portable
@@ -39,6 +40,7 @@ for asset in ("dashboard.js", "dashboard.css", "chart.js", "chart.css", "exports
     MEDIA["/" + asset] = asset
 SOURCES = frozenset(ITEM_PANELS)
 PRICE_REFRESH = {"/api/socket-prices": refresh_sockets, "/api/abyss-prices": refresh_abyss,
+                 "/api/drop-prices": refresh_drops,
                  "/api/fragment-prices": refresh_fragments, "/api/expedition-prices": refresh_expedition}
 
 
@@ -69,6 +71,8 @@ class LocalApp(ThreadingHTTPServer):
         # Fragments. Keep the dashboard breakdown aligned with the stash tab.
         self.categories = {item.id: "Abyss" if item.id in ABYSS_ITEMS else item.category
                            for item in scanner.reader._catalog.items()}
+        self.categories.update({key: "Conquerors" for key in CONQUEROR_IDS if key in self.icons})
+        self.categories.update({key: "GEM" for key in GEM_IDS if key in self.icons})
         super().__init__(("127.0.0.1", port), Handler)
         self.host = "127.0.0.1:" + str(self.server_port)
         self.url = "http://" + self.host
@@ -86,7 +90,7 @@ class LocalApp(ThreadingHTTPServer):
         return dict(capture=self.capture.status(), tabs=tab_names(self.data), sync_tabs=SYNC_TABS,
                     desktop=bool(self.exit_desktop),
                     categories=self.categories, tab_colors=self.data.read("tab_colors", {}),
-                    catalog=self.catalog, prices=self.data.read("prices", {}), chaos_quotes=CHAOS_QUOTES,
+                    catalog=self.catalog, prices=self.data.read("prices", {}),
                     market=market_data(self.data), preferences=self.data.read("preferences", {}),
                     scans=self.data.read("scans", []), calibration=self.data.read("calibration", []),
                     loot_test=self.data.read("loot_test", []),

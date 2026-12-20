@@ -3,7 +3,10 @@
 import math
 from time import perf_counter
 
-from .reader import Reader, _bgr, open_frame
+from .conquerors import BLOODVIALS, verify_vial
+from .fragments import _stack
+from .reader import GEM_IDS, Reader, _bgr, _gem_match, open_frame
+from vendor.truediv.roman import read_level
 import cv2
 import numpy as np
 from PIL import Image
@@ -124,6 +127,20 @@ def read_currency(reader: Reader, raw: bytes | Image.Image) -> dict:
             if rims[index] and not has_counter and tile[3:-3, 3:-3].max() < 130:
                 continue
             item, score, _ = engine._read_occupied_cell(tile, False)
+            flex = index - (len(_SLOTS) - 14)
+            if flex >= 0 and (item is None or item.id in GEM_IDS):
+                # The counter and level can obscure too much of a gem for
+                # a full icon match. Require both the upper art and XX.
+                level = read_level(tile, strict=True, intact=True)
+                gem, confidence = _gem_match(reader, tile) if level else (None, None)
+                if gem is not None and level == 20:
+                    item, score = gem, confidence
+                elif item is not None or gem is not None:
+                    continue
+            elif flex >= 0 and item is not None and item.id in BLOODVIALS:
+                vial, confidence = verify_vial(engine, tile)
+                if vial is not None:
+                    item, score = vial, confidence
             confident = (
                 rims[index] and has_counter and item is not None
                 and (expected is None or item.id == expected)
@@ -131,9 +148,15 @@ def read_currency(reader: Reader, raw: bytes | Image.Image) -> dict:
             )
             # The last two rows accept arbitrary items. We can often read
             # the count even if the art is absent from the local catalogue.
-            flex = index - (len(_SLOTS) - 14)
             read_count = confident or (flex >= 0 and rims[index] and has_counter)
             quantity = _counter(engine, tile, scale) if read_count else None
+            if flex >= 0 and confident and quantity is None and h < _HEIGHT:
+                # Downsampling can erase thin strokes. Retry short counts
+                # with contrast-adjusted masks. Split strokes can add a
+                # spurious third digit, so keep longer disagreements pending.
+                retry = _stack(engine, tile, h)
+                if retry is not None and 0 < retry < 100:
+                    quantity = retry
             fallback = reader._catalog.get(expected) if expected is not None else None
             label = fallback.name if fallback else "Unknown"
             row, col = divmod(index, 12)
