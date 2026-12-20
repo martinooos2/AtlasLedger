@@ -1,0 +1,109 @@
+"""Install pinned TrueDiv templates and optionally add Forgemark recognition."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import urllib.parse
+import urllib.request
+import zipfile
+
+ROOT = Path(__file__).resolve().parent
+REV = '14c9541ee6a0291dd43a368b8eb852f5bd30670a'
+URL = f'https://codeload.github.com/NatanB4/truediv/zip/{REV}'
+MANIFEST = ROOT / "templates.sha256.json"
+SUPPLEMENT = ROOT / "supplemental-templates.json"
+FORGEMARKS = ROOT / "forgemark-templates.json"
+
+
+def install_forgemarks(local_icons=None):
+    """Verify cached icons first. Supplying a local folder prevents all downloads."""
+    manifest = json.loads(FORGEMARKS.read_text(encoding="utf-8"))
+    limit = 512 * 1024
+    directory = ROOT / "data" / "supplement"
+    for key, info in manifest.items():
+        if not key.isascii() or not key.replace("-", "").isalnum():
+            raise ValueError("Invalid Forgemark ID.")
+        name, url = info["file"], info["url"]
+        parts = urllib.parse.urlsplit(url)
+        if (parts.scheme != "https" or parts.netloc != "web.poecdn.com"
+                or not parts.path.startswith("/gen/image/") or parts.query or parts.fragment
+                or name != parts.path.split("/")[-1] or Path(name).name != name
+                or not name.endswith(".png")):
+            raise ValueError(f"Invalid Forgemark icon URL for {key}")
+        dest = (directory / (key + ".png")).resolve()
+        if not dest.is_relative_to(directory):
+            raise ValueError("Invalid Forgemark path.")
+        digest = info["sha256"]
+        if (dest.is_file() and dest.stat().st_size <= limit
+                and hashlib.sha256(dest.read_bytes()).hexdigest() == digest):
+            continue
+        if local_icons is not None:
+            with (Path(local_icons) / name).open("rb") as source:
+                data = source.read(limit + 1)
+        else:
+            with urllib.request.urlopen(url, timeout=30) as source:
+                data = source.read(limit + 1)
+        if len(data) > limit or hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError(f"Forgemark checksum failed for {key}")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+    print(f"Verified {len(manifest)} Forgemark templates.")
+
+
+def install_supplement(source):
+    """Include official icons which were missing from the exchange cache."""
+    for key, info in json.loads(SUPPLEMENT.read_text(encoding="utf-8")).items():
+        if not key.isascii() or not key.replace("-", "").isalnum():
+            raise ValueError("Invalid catalogue ID.")
+        name = info["file"]
+        icon = source.getinfo(f'truediv-{REV}/seed/data/cache/.cache/official_money/icons/{name}')
+        if icon.file_size > 512 * 1024:
+            raise ValueError(f"Oversized icon {name}")
+        data = source.read(icon)
+        if hashlib.sha256(data).hexdigest() != info['sha256']:
+            raise ValueError(f"Icon checksum failed for {key}")
+        dest = (ROOT / "data" / "supplement" / (key + ".png")).resolve()
+        if not dest.is_relative_to(ROOT / 'data'):
+            raise ValueError("Invalid supplement path.")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+
+
+def install(archive):
+    with zipfile.ZipFile(archive) as source:
+        for name, digest in json.loads(MANIFEST.read_text(encoding="utf-8")).items():
+            dest = (ROOT / name).resolve()
+            if not dest.is_relative_to(ROOT / 'data') or '..' in name:
+                raise ValueError(f'Unexpected path {name}')
+            entry = source.getinfo(f'truediv-{REV}/{name}')
+            if entry.file_size > 16 * 1024 * 1024:
+                raise ValueError(f'Oversized template {name}')
+            contents = source.read(entry)
+            if hashlib.sha256(contents).hexdigest() != digest:
+                raise ValueError(f'Template checksum failed for {name}')
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(contents)
+        install_supplement(source)
+    print("Recognition templates ready.")
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('archive', nargs='?', type=Path)
+    parser.add_argument('--forgemarks', action='store_true',
+                        help='Also fetch missing pinned Forgemark and Bloodvial icons from web.poecdn.com.')
+    args = parser.parse_args()
+    if args.archive:
+        install(args.archive)
+    else:
+        print("Retrieving pinned TrueDiv templates from GitHub for local use.")
+        with tempfile.TemporaryFile() as tmp, urllib.request.urlopen(URL, timeout=100) as response:
+            while chunk := response.read(1024 * 256):
+                if tmp.tell() + len(chunk) > 250 * 1024 * 1024:
+                    raise ValueError('Source archive exceeds size limit')
+                tmp.write(chunk)
+            tmp.seek(0)
+            install(tmp)
+    if args.forgemarks:
+        install_forgemarks()

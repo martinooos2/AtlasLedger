@@ -1,0 +1,46 @@
+#activity{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:0 0 28px}
+#activityError{grid-column:1/-1}
+#activity .summaryTop{height:auto;min-height:36px;flex-wrap:wrap}
+#activity .summaryTop h2{flex-shrink:0}
+#activityStatus{display:flex;align-items:center;gap:6px;margin-right:auto;font-size:13px;font-weight:600}
+#activityStatus:not(:empty)::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+#activity .activityLine{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#activity .activityLine:last-child{justify-content:space-between;margin-top:12px}
+#activity #sessionPicker{min-width:min(230px,100%);max-width:100%;flex:1;background:var(--bg);padding:6px 9px;font-size:14px;text-overflow:ellipsis}
+#activity #activityStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 14px;margin:12px 0}
+#activity .metric span{color:var(--muted)}
+#activity .metric b{font-size:20px;letter-spacing:0;font-weight:500;line-height:1.35}
+#activity :is(#activityTable,#activityDrops){overflow:auto;scrollbar-color:#717171 transparent}
+#activityTable{max-height:152px;scroll-padding-top:32px}
+#activityDrops{max-height:316px}
+#dropScope{margin:0 0 10px}
+#activity .activityEmpty{padding:42px 12px;text-align:center;text-wrap:balance}
+#activity .runLine,#activityDrops button{display:grid;align-items:center;width:100%;text-align:left;gap:10px;font-weight:400;background:none;border:none;border-top:1px solid var(--edge);border-radius:0;padding:7px 5px}
+#activity .runLine{grid-template-columns:minmax(0,1fr) 135px 68px 86px;font-size:14px;min-height:40px}
+#activity #activityRunHead{position:sticky;top:0;background:var(--card);color:var(--muted);font-size:13px;min-height:32px;padding-block:4px}
+#activity :is(.runTime,.runNet){text-align:right;overflow-wrap:anywhere}
+#activity :is(.runWhen,.runTime,.dropRank,.dropQty,.dropText small){font-size:13px;color:var(--muted)}
+#activity :is(.runTitle,.runWhen,.dropText,.dropText>*){display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#activityDrops button{grid-template-columns:20px 34px minmax(0,1fr) auto minmax(66px,auto);min-height:52px}
+#activityDrops :is(img,.blank){object-fit:contain;width:32px;height:32px}
+#activityDrops .dropRank{font-size:14px;text-align:center}
+#activityDrops button:first-child .dropRank{color:var(--gold);font-weight:600}
+#activityDrops b{color:var(--mint);text-align:right;font-weight:500}
+#activity button[data-open-scan]:hover{background:#383838;color:var(--blue)}
+#activity button[data-open-scan]:focus-visible{outline-offset:-2px}
+@media(max-width:1100px){
+  #activity .runLine{grid-template-columns:minmax(0,1fr) 114px 54px 78px;gap:6px}
+  #activity .runWhen{font-size:12px}
+}
+@media(max-width:975px){
+  #activity{grid-template-columns:1fr}
+}
+@media(max-width:510px){
+  #activity{gap:10px}
+  #activity .metric b{font-size:16px}
+  #activity .metric span{font-size:12px}
+  #activity .runLine{grid-template-columns:minmax(0,1fr) 60px 78px}
+  #activity .runWhen{display:none}
+  #activityDrops button{grid-template-columns:14px 26px minmax(0,1fr) auto auto;gap:7px;font-size:14px}
+  #activityDrops :is(img,.blank){width:26px;height:26px}
+}

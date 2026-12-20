@@ -1,0 +1,268 @@
+"""Replay map and inventory timelines without touching a game, desktop or live data."""
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import Mock, patch
+
+from atlas.scans import LocalData
+from atlas.snapshots import Snapshots
+from atlas.tracking import Tracking, clean_settings
+
+
+START = datetime(2026, 12, 20, 12, tzinfo=timezone.utc)
+CATALOG = {"chaos": "Chaos Orb", "divine": "Divine Orb", "wisdom": "Scroll of Wisdom"}
+
+
+def iso(seconds):
+    return (START + timedelta(seconds=seconds)).isoformat()
+
+
+def capture(at, method="Stash open", **stacks):
+    items = [dict(id=key, name=CATALOG[key], quantity=qty, row=0, col=list(CATALOG).index(key))
+             for key, qty in stacks.items()]
+    return dict(id=str(at), when=iso(at), method=method, inventory=dict(kind="inventory", items=items))
+
+
+def run(name, *visits):
+    return dict(id=f"{name}-{visits[0][0]}", name=name, start=iso(visits[0][0]),
+                end=iso(visits[-1][1]) if visits[-1][1] is not None else None,
+                seconds=sum(b-a for a, b in visits if b is not None),
+                segments=[dict(start=iso(a), end=iso(b) if b is not None else None) for a, b in visits],
+                returns=[iso(b) for _, b in visits if b is not None])
+
+
+class TrackingTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory(dir=Path(__file__).parent)
+        self.addCleanup(temp.cleanup)
+        self.data = LocalData(Path(temp.name))
+        self.data.put("prices", {"chaos": 0.01, "wisdom": 0.1})
+        clock = patch("atlas.tracking.current_time", return_value=START)
+        self.clock = clock.start()
+        self.addCleanup(clock.stop)
+        self.log, self.idle = Mock(), Mock()
+        self.log.state.return_value = dict(available=True, maps=[])
+        self.idle.update.return_value = []
+        self.restart()
+
+    def restart(self):
+        self.tracker = Tracking(self.data, CATALOG, self.log, self.idle)
+        self.shots = Snapshots(self.data, tracking=self.tracker)
+
+    def now(self, at):
+        self.clock.return_value = START + timedelta(seconds=at)
+
+    def configure(self, idle=10, exclude=("wisdom",)):
+        return self.tracker.configure(dict(idle_minutes=idle, exclude=list(exclude)))
+
+    def rows(self):
+        return {s["id"]: s for s in self.shots.state()["snapshots"]}
+
+    def activity(self):
+        return self.tracker.activity(self.shots)
+
+    def test_visit_repeats_reentry_no_automatic_cost(self):
+        self.log.state.return_value["maps"] = [run("Mire", (10, 100), (170, 240))]
+        self.data.put("scans", [
+            capture(101, divine=2), capture(104, "Auto", divine=3),
+            capture(110, "After dump"), capture(241, divine=2),
+            capture(244, divine=4), capture(245, "After dump")])
+        self.now(250)
+        rows = self.rows()
+        loot = rows["101"]
+        self.assertEqual([r["id"] for r in rows.values() if r["map_loot"]], ["101"])
+        self.assertEqual(loot["readings"], ["101", "104", "241", "244"])
+        self.assertEqual(loot["seconds"], 160)
+        self.assertEqual(loot["map_name"], "Mire")
+        self.assertEqual(loot["revenue_div"], 7)
+        self.assertEqual(loot["cost_div"], 0)
+        for key in ("104", "241", "244"):
+            self.assertEqual(rows[key]["duplicate_of"], "101")
+            self.assertEqual(rows[key]["items"], [])
+        session, = self.activity()["sessions"]
+        self.assertEqual((session["maps"], session["net_div"]), (1, 7))
+
+    def test_return_link_expires_and_new_entry_prevents_stale_links(self):
+        self.log.state.return_value["maps"] = [run("Mire", (1, 50)), run("Slick", (80, 120))]
+        self.data.put("scans", [capture(52, chaos=2), capture(85, chaos=3),
+                                capture(122, chaos=4), capture(301, chaos=6)])
+        self.now(310)
+        rows = self.rows()
+        self.assertEqual(rows["52"]["map_name"], "Mire")
+        self.assertEqual(rows["122"]["map_name"], "Slick")
+        for key in ("85", "301"):
+            self.assertFalse(rows[key].get("map_ids"))
+
+    def test_dump_closes_loot_until_a_real_map_return(self):
+        self.log.state.return_value["maps"] = [run("Mire", (10, 55))]
+        self.data.put("scans", [capture(56, divine=1), capture(58, "After dump"),
+                                capture(68, divine=9), capture(235, divine=12)])
+        self.now(240)
+        rows = self.rows()
+        self.assertEqual(rows["56"]["revenue_div"], 1)
+        self.assertFalse(rows["68"]["map_loot"])
+        self.assertFalse(rows["235"]["map_loot"])
+        self.assertEqual(len(self.activity()["drops"]), 1)
+
+    def test_merged_maps_preserve_active_duration_and_no_costs(self):
+        self.log.state.return_value["maps"] = [run("Mire", (10, 55)), run("Slick", (70, 120))]
+        self.data.put("scans", [capture(56, divine=1), capture(58, "After dump"), capture(123, divine=1)])
+        self.now(150)
+        self.shots.action(dict(id="123", action="merge", previous_id="56"))
+        merged = self.rows()["56"]
+        self.assertEqual(merged["cost_div"], 0)
+        self.assertEqual(merged["revenue_div"], 2)
+        self.assertEqual(merged["seconds"], 95)
+        self.assertEqual(self.activity()["sessions"][0]["maps"], 2)
+
+    def test_excluded_stacks_and_unchanged_items_do_not_count_as_loot(self):
+        self.log.state.return_value["maps"] = [run("Mire", (1, 99)), run("Slick", (125, 225))]
+        scans = [capture(101, chaos=3, wisdom=40, divine=1),
+                 capture(104, "After dump", divine=1, wisdom=40),
+                 capture(230, chaos=4, wisdom=39, divine=1)]
+        scans[2]["inventory"]["items"][1]["col"] = 7
+        self.data.put("scans", scans)
+        self.now(231)
+        rows = self.rows()
+        self.assertEqual(rows["101"]["inventory_div"], 1.03)
+        self.assertEqual(rows["230"]["inventory_div"], 0.04)
+        self.assertEqual(rows["104"]["items"], [])
+        self.assertEqual({i["id"] for i in rows["230"]["carried"]}, {"wisdom", "divine"})
+        self.assertTrue(any(i.get("permanent") for i in rows["230"]["carried"]))
+        self.configure(exclude=("divine",))
+        self.assertEqual(self.rows()["101"]["inventory_div"], 4.03)
+        self.assertEqual(self.data.read("scans", []), scans)
+
+    def test_session_timing_limits_idle_to_map_segments_and_ranks_drops(self):
+        self.log.state.return_value["maps"] = [
+            run("Mire", (10, 60), (100, 140)), run("Slick", (170, 200)),
+            run("Oasis", (900, 960))]
+        self.idle.update.return_value = [[iso(50), iso(110)], [iso(870), iso(910)]]
+        self.data.put("scans", [capture(142, chaos=70), capture(149, "After dump"),
+                                capture(202, divine=3), capture(205, "After dump"),
+                                capture(965, divine=2, wisdom=40)])
+        self.now(1000)
+        activity = self.activity()
+        current, previous = activity["sessions"]
+        self.assertEqual((previous["maps"], previous["seconds"], previous["status"]), (2, 100, "Finished"))
+        self.assertEqual((current["maps"], current["seconds"], current["status"]), (1, 50, "Active"))
+        self.assertAlmostEqual(previous["net_div"], 3.7)
+        self.assertEqual([i["value"] for i in activity["drops"]], [3, 2, 0.7])
+        self.now(1561)
+        self.assertEqual(self.activity()["sessions"][0]["status"], "Paused")
+
+    def test_active_unscanned_map_is_partial_and_can_pause(self):
+        current = run("Oasis", (10, None))
+        current["seconds"] = 120
+        self.log.state.return_value["maps"] = [current]
+        self.configure(idle=1)
+        self.now(130)
+        self.idle.update.return_value = [[iso(70), iso(130)]]
+        session, = self.activity()["sessions"]
+        self.assertEqual(session["seconds"], 60)
+        self.assertEqual(session["status"], "Paused")
+        self.assertTrue(session["partial"])
+        self.assertEqual(session["net_div"], 0)
+        self.idle.update.assert_called_with(self.clock.return_value, 1)
+        self.log.state.return_value["maps"] = [run("Oasis", (10, 160))]
+        self.data.append(capture(165, divine=2))
+        self.now(166)
+        session, = self.activity()["sessions"]
+        self.assertEqual(session["maps"], 1)
+        self.assertEqual(session["net_div"], 2)
+        self.idle.update.assert_called_with(self.clock.return_value, 0)
+
+    def test_no_log_estimates_only_automatic_loot_and_deduplicates_reopens(self):
+        self.log.state.return_value["available"] = False
+        self.data.put("scans", [capture(5, "Import", divine=20), capture(10, "After dump"),
+                                capture(60, divine=2), capture(72, divine=3),
+                                capture(80, "After dump"), capture(180, "Auto", divine=1)])
+        self.now(190)
+        rows = self.rows()
+        self.assertTrue(rows["60"]["estimated"])
+        self.assertFalse(rows["5"].get("map_ids"))
+        self.assertFalse(rows["72"]["map_loot"])
+        activity = self.activity()
+        session, = activity["sessions"]
+        self.assertTrue(session["partial"])
+        self.assertEqual((session["maps"], session["net_div"]), (2, 4))
+        self.assertEqual([i["value"] for i in activity["drops"]], [3, 1])
+
+    def test_tracking_archive_preserves_baseline_and_does_not_save_other_panels(self):
+        self.log.state.return_value["available"] = False
+        scans = [capture(60 * n, chaos=n + 2) for n in range(100)]
+        scans[0]["previous_slots"] = capture(0, chaos=1)["inventory"]["items"]
+        scans[0]["tab"] = dict(kind="currency", items=[])
+        scans[0]["inventory"]["items"][0]["descriptor"] = "unused icon"
+        self.data.put("scans", scans)
+        for n in range(100, 105):
+            self.data.append(capture(60 * n, chaos=n + 2))
+        self.restart()
+        rows = self.rows()
+        self.assertEqual(len(rows), 105)
+        self.assertTrue(all(row["inventory_div"] == 0.01 for row in rows.values()))
+        history = self.data.read("inventory_history", {})
+        self.assertEqual(len(history), 5)
+        self.assertNotIn("tab", history["0"])
+        self.assertNotIn("descriptor", history["0"]["inventory"]["items"][0])
+        self.assertEqual(self.activity()["sessions"][0]["maps"], 105)
+
+    def test_map_archive_survives_log_rotation_and_snapshot_edits(self):
+        old = run("Earlier", (-900, -450))
+        first = run("Mire", (10, 90))
+        self.log.state.return_value["maps"] = [old, first]
+        self.data.put("scans", [capture(100, divine=2), capture(110, "After dump")])
+        self.now(115)
+        self.assertEqual(self.activity()["sessions"][0]["maps"], 1)
+        self.shots.action(dict(id="100", action="set", items=[
+            dict(id="divine", name="Divine Orb", quantity=4)]))
+        self.shots.action(dict(id="100", action="rename", name="First Mire"))
+        self.log.state.return_value["maps"] = [run("Mire", (120, 220))]
+        self.data.append(capture(225, divine=3))
+        self.now(230)
+        self.restart()
+        rows = self.rows()
+        self.assertEqual(rows["100"]["name"], "First Mire")
+        self.assertEqual(rows["100"]["inventory_div"], 4)
+        self.assertNotEqual(rows["100"]["map_ids"], rows["225"]["map_ids"])
+        session, = self.activity()["sessions"]
+        self.assertEqual((session["maps"], session["net_div"]), (2, 7))
+        self.assertEqual(len(self.data.read("map_history", {})["maps"]), 2)
+
+    def test_log_restoration_replaces_estimate_instead_of_charging_twice(self):
+        self.log.state.return_value["available"] = False
+        self.data.append(capture(110, divine=2))
+        self.now(115)
+        self.assertTrue(self.rows()["110"]["estimated"])
+        self.log.state.return_value = dict(available=True, maps=[run("Ravine", (10, 100))])
+        self.now(120)
+        row = self.rows()["110"]
+        self.assertFalse(row.get("estimated"))
+        self.assertEqual(row["map_name"], "Ravine")
+        session, = self.activity()["sessions"]
+        self.assertEqual((session["maps"], session["net_div"]), (1, 2))
+
+    def test_log_restoration_keeps_manual_correction_but_replaces_estimated_map(self):
+        self.log.state.return_value["available"] = False
+        self.data.append(capture(110, divine=2))
+        self.now(115)
+        self.shots.action(dict(id="110", action="set", items=[
+            dict(id="divine", name="Divine Orb", quantity=3)]))
+        self.log.state.return_value = dict(available=True, maps=[run("Ravine", (10, 100))])
+        self.now(120)
+        row = self.rows()["110"]
+        self.assertEqual(row["map_ids"], ["Ravine-10"])
+        self.assertFalse(row.get("estimated"))
+        self.assertEqual(row["revenue_div"], 3)
+        session, = self.activity()["sessions"]
+        self.assertEqual((session["maps"], session["net_div"]), (1, 3))
+
+    def test_invalid_settings_are_rejected_without_writing(self):
+        valid = dict(idle_minutes=1, exclude=["chaos", "chaos"])
+        self.assertEqual(clean_settings(valid, CATALOG)["exclude"], ["chaos"])
+        for mutation in [dict(idle_minutes=True), dict(idle_minutes=0), dict(exclude=["missing"]),
+                         dict(idle_minutes=181), dict(exclude=5), dict(exclude=[{}])]:
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                self.tracker.configure({**valid, **mutation})
+        self.assertIsNone(self.data.read("tracking", None))

@@ -1,0 +1,215 @@
+"""Build a portable Atlas Ledger folder from the prepared Windows environment."""
+import argparse
+from importlib.metadata import distribution
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from zipfile import ZipFile, ZIP_DEFLATED
+
+from PIL import Image, ImageDraw
+
+
+ROOT = Path(__file__).resolve().parent
+BUILD = ROOT / "build" / "portable"
+NAME = "Atlas Ledger"
+EXAMPLES = ("calibration", "loot_test", "grotto_test", "fortress_test",
+            "mire_test", "crop_test", "market", "tabs")
+GUIDE = """Atlas Ledger 0.11   |   Windows
+
+Open and exit
+
+Double-click Atlas Ledger.exe. The dashboard opens in its own Edge window
+or in your default browser if Edge is unavailable. No terminal is needed.
+Restore a minimized dashboard from the Windows taskbar. Closing the window
+leaves the scanner running. Look for the compass in the system tray by the
+clock. Click the up arrow if Windows hides it.
+
+Click the compass to reopen the dashboard, or right-click it and choose
+Open Atlas Ledger. To stop the app use Exit in the dashboard or right-click
+the compass and choose Exit Atlas Ledger.
+
+Set up your stash
+
+1. Open PoE 2 in windowed or borderless mode, at least 720 pixels high.
+   Enter your hideout, clear the stash search and move off items.
+2. Use Stash > Sync, pick your affinity tabs, then choose Start sync.
+   Click each tab yourself in PoE 2 or tap Left or Right. Wait about a
+   second per tab. F8 refreshes just the visible stash tab. The game
+   also receives F8. Check the Syncing counter for missed tabs.
+3. Done syncing means every chosen layout was read. The setup checklist
+   pauses inventory tracking and restores Auto-scan when finished.
+4. Stash > Scan log lists each capture. Currency, Delirium, Ritual, Runes
+   and Essences support selected item values. Standard, Quad and Tablets
+   show layout estimates only.
+
+Stash > Tabs
+
+Click a tab name to isolate it or check several tabs to combine them.
+Edit synced tabs changes local names and colors. Use Review a tab for
+corrections. Search by item name or open Filters for category, price
+status, minimum total in div and Group by tab. Click prices to override
+unit rates. Check item rows to change the selected total.
+
+The … menu at the end of the toolbar includes Import scans, Watch folder,
+Export selected CSV and Use saved prices. Sell prepares a local list
+you can copy or download. Nothing is posted to the game.
+
+Wealth values recorded holdings at current rates. Choose Total or Hourly
+for 24 hours, 7 days, 30 days or all time, ending at the latest reading.
+
+Track map loot automatically
+
+Auto-scan remembers your choice in Stash or the tray menu. Active means
+PoE 2 has focus and Client.txt confirms your hideout. It checks the
+English Stash title up to four times per second. Paused means automatic
+screen reads have stopped, including tab changes during Sync. This happens
+when you leave, switch windows or the game log cannot confirm your area.
+Return to your hideout to resume. F8 still works manually. After each map,
+open the stash with inventory visible. Deposit your loot and leave the
+stash open about a second. The app saves the remaining inventory for
+comparison on your next visit. Closing too quickly can miss a change.
+
+Stash > Snapshots opens on Map loot. Select a timestamp and value on the
+left to see the items. Choose All inventory scans for repeats and readings
+after unloading, or Changes only for increases and decreases. No manual
+session or F8 is needed. Opening the stash triggers the inventory scan.
+
+Each stack counts once when first seen. Only increases count in the same
+slot. Deposits add nothing. Moving items between slots can make them look new.
+Level 20 Uncut Skill Gems (XX) count at 66 Chaos each with a Chaos rate.
+
+Use the … beside a snapshot to pin, rename, merge into the previous loot
+snapshot or delete it. Original readings remain intact. Add or edit items
+with positive quantities for gains and negative quantities for costs.
+Filters can separate gains from costs. Export to strategy opens a Farming
+draft. Check duration and costs before saving.
+
+Breakdown shows category totals in Divines or signed percentages of the
+sum of absolute category totals. Toggle the cumulative loot graph in the
+toolbar's … menu.
+
+Automatic sessions and biggest drops
+
+The desktop app uses local PoE 2 area log entries to identify maps. Open
+the stash within three minutes of returning to your hideout. Repeated
+readings share one map snapshot. Choose Sessions to inspect your maps and
+biggest drops. Click a ranked stack to open its snapshot. All time covers
+available map history. There is no automatic charge for running a map.
+
+Tracking settings controls the idle timeout (10 minutes initially) and
+supplies to exclude. Scroll of Wisdom and Omen of Amelioration are excluded
+from map loot by default. Active time excludes hideout time and pauses after
+the Windows idle threshold. Without a readable log, timing is estimated.
+Auto-scan controls panel readings. Exit stops both scanning and map timing.
+
+Review matches shows uncertain slots, icon similarity and counts to check.
+Save corrects one slot. Teach also remembers the icon from a new scan.
+Quantities are read again. Use Learned items > Forget to stop matching it.
+Icon signatures, settings, map and older inventory history are saved locally
+as text. No game screenshots or chat are stored.
+
+Measure a wealth session
+
+Scan your inventory and all supported stash tabs before starting a wealth
+session in Sessions. Rescan the same panels before finishing. Moving items
+between refreshed panels cancels out. A new tab has no starting balance and
+is excluded. Check partial results for missing prices or incomplete scans.
+Sessions lists Wealth sessions and Farming runs separately. Choose View
+snapshots to return to individual readings.
+
+Move the entire folder together and keep it writable. Exit before backing up
+local. The local folder includes scans.json, snapshots.json, tab_colors.json,
+stash\\<type>.json, inventory.json, prices.json, sessions\\<id>.json and
+farming.jsonl as you use each feature. Scans save text only. Prices are dated
+estimates.
+
+This personal preview includes local recognition data. Source and component
+notices are in _internal\\notices. The game and item artwork belong to
+Grinding Gear Games. Atlas Ledger is an independent project.
+"""
+
+
+def build_icon(path):
+    """Draw the app's compass mark on a dark tile at Windows icon sizes."""
+    tile = Image.new("RGBA", (512, 512))
+    draw = ImageDraw.Draw(tile)
+    dark, gold = "#171a24", "#efbf74"
+    draw.rounded_rectangle((0, 0, 511, 511), radius=106, fill=dark)
+    draw.ellipse((91, 91, 421, 421), outline=gold, width=17)
+    for dx in (-136, 136):
+        draw.line((256 - dx, 120, 256 + dx, 392), fill=gold, width=12)
+    for x, y in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+        def point(a, b):
+            return 256 + a * x - b * y, 256 + a * y + b * x
+        draw.polygon([point(218, 0), point(0, 106), point(0, -106)], outline=gold, width=13)
+        draw.polygon([point(206, 0), point(26, 44), point(26, -44)], fill=gold)
+    draw.ellipse((211, 211, 301, 301), fill=dark, outline=gold, width=16)
+    tile.save(path, sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
+
+
+def notices(folder):
+    folder.mkdir(parents=True)
+    for name in ("LICENSE", "LICENSE-EXCEPTION"):
+        shutil.copyfile(ROOT / name, folder / name)
+    shutil.copyfile(ROOT / "vendor/README.md", folder / "TrueDiv.md")
+    shutil.copyfile(Path(sys.base_prefix) / "LICENSE.txt", folder / "Python.txt")
+    for package in ("numpy", "opencv-python", "Pillow", "pyinstaller"):
+        dist = distribution(package)
+        for item in dist.files or []:
+            if item.name.upper().startswith(("LICENSE", "COPYING", "NOTICE")) and ".." not in item.parts:
+                target = folder / package / item
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(dist.locate_file(item), target)
+    # Include the matching code and build instructions. Never include player files.
+    with ZipFile(folder / "Atlas Ledger source.zip", "w", ZIP_DEFLATED) as archive:
+        for pattern in ("*.py", "*.json", "README.md", "requirements.txt", "LICENSE*",
+                        "*.cmd", "atlas/*.py", "tests/*.py", "vendor/README.md",
+                        "vendor/truediv/*.py", "web/*"):
+            for path in ROOT.glob(pattern):
+                if path.is_file():
+                    archive.write(path, path.relative_to(ROOT))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=ROOT / "dist")
+    parser.add_argument("--examples", action="store_true", help="Include sample readings, rates and tab labels.")
+    args = parser.parse_args()
+    dest = args.out.resolve() / NAME
+    if dest.exists():
+        parser.error(f"{dest} already exists. Use --out with a new parent to protect any saved sessions.")
+    assets = ("web", "data", "supplemental-templates.json", "forgemark-templates.json")
+    if not (ROOT / "data/cache/catalog.json").is_file():
+        parser.error("Install recognition data with setup_data.py --forgemarks first.")
+    BUILD.mkdir(parents=True, exist_ok=True)
+    icon = BUILD / "atlas.ico"
+    build_icon(icon)
+    command = [
+        sys.executable, "-B", "-m", "PyInstaller", "--onedir", "--windowed", "--noupx",
+        "--name", NAME, "--log-level", "WARN", "--icon", str(icon),
+        "--add-data", f"{icon}{os.pathsep}.",
+        "--hidden-import", "atlas.tray", "--hidden-import", "atlas.wealth",
+        "--specpath", str(BUILD), "--workpath", str(BUILD / "work"),
+        "--distpath", str(dest.parent),
+    ]
+    for asset in assets:
+        target = asset if (ROOT / asset).is_dir() else "."
+        command.extend(["--add-data", f"{ROOT / asset}{os.pathsep}{target}"])
+    env = dict(os.environ, PYINSTALLER_CONFIG_DIR=str(BUILD / "config"))
+    subprocess.run([*command, str(ROOT / "app.py")], cwd=ROOT, env=env, check=True)
+    local = dest / "local"
+    local.mkdir()
+    if args.examples:
+        for name in EXAMPLES:
+            fixture = ROOT / "local" / (name + ".json")
+            if fixture.is_file():
+                shutil.copyfile(fixture, local / fixture.name)
+    (dest / "Getting started.txt").write_text(GUIDE, encoding="utf-8")
+    notices(dest / "_internal" / "notices")
+    print(dest / (NAME + ".exe"))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,297 @@
+"""Atlas Ledger. Run with the supplied Windows launcher or python app.py."""
+import argparse
+from contextlib import suppress
+import json
+import math
+import mimetypes
+import re
+import secrets
+import sys
+import webbrowser
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Event
+from urllib.parse import unquote, urlsplit
+
+from atlas.ledger import Ledger, preview
+from atlas.reader import MAX_IMAGE_BYTES
+from atlas.scans import LocalData, Scanner
+from atlas.snapshots import Snapshots
+from atlas.tracking import Tracking
+from atlas.learning import ItemLearning
+from atlas.maplog import MapLog
+from atlas.idle import IdleLog
+from atlas.live import LiveCapture
+from atlas.wealth import CHAOS_QUOTES, WealthSessions, tab_names
+
+ROOT = Path(__file__).resolve().parent
+# PyInstaller stores read-only resources in _internal. Keep the portable
+# ledger beside the executable, independent of the current working directory.
+APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else ROOT
+MEDIA = {"/": "index.html", "/ui.css": "ui.css", "/ui.js": "ui.js", "/mark.svg": "mark.svg"}
+MEDIA["/wealth.js"] = "wealth.js"
+for asset in ("dashboard.js", "dashboard.css", "chart.js", "chart.css", "exports.js", "exports.css",
+              "activity.js", "activity.css", "tracking.js", "tracking.css"):
+    MEDIA["/" + asset] = asset
+SOURCES = {"inventory", "currency", "ritual", "runes", "essence", "delirium"}
+
+
+class LocalApp(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = False
+    request_queue_size = 32  # A page of icons can load alongside live updates.
+
+    def __init__(self, folder, scanner, port=0, *, window=None, auto_default=False, area_log=None):
+        self.data = LocalData(folder)
+        self.exit_desktop = None
+        self.closing = Event()
+        self.wealth = WealthSessions(self.data)
+        self.ledger = Ledger(folder / "farming.jsonl")
+        self.scanner = scanner
+        self.learning = ItemLearning(self.data)
+        self.scanner.learning = self.learning
+        if area_log is None:
+            area_log = MapLog()
+        self.capture = LiveCapture(scanner, self.data, window, auto_default=auto_default, area_log=area_log)
+        self.token = secrets.token_hex(24)
+        self.catalog = scanner.reader.catalog()
+        self.tracking = Tracking(self.data, {item["id"]: item["name"] for item in self.catalog},
+                                 area_log if auto_default else None, IdleLog(self.data) if auto_default else None)
+        self.snapshots = Snapshots(self.data, self.tracking)
+        self.icons = {item.id: item.icon_path for item in scanner.reader._catalog.items()}
+        self.categories = {item.id: item.category for item in scanner.reader._catalog.items()}
+        super().__init__(("127.0.0.1", port), Handler)
+        self.host = "127.0.0.1:" + str(self.server_port)
+        self.url = "http://" + self.host
+
+    def start_capture(self):
+        self.capture.start()
+        self.tracking.start()
+
+    def server_close(self):
+        self.capture.close()
+        self.tracking.close()
+        super().server_close()
+
+    def boot(self):
+        return dict(capture=self.capture.status(), tabs=tab_names(self.data), desktop=bool(self.exit_desktop),
+                    categories=self.categories, tab_colors=self.data.read("tab_colors", {}),
+                    catalog=self.catalog, prices=self.data.read("prices", {}), chaos_quotes=CHAOS_QUOTES,
+                    market=self.data.read("market", None), preferences=self.data.read("preferences", {}),
+                    scans=self.data.read("scans", []), calibration=self.data.read("calibration", []),
+                    loot_test=self.data.read("loot_test", []),
+                    map_tests={key: self.data.read(key + "_test", []) for key in ("grotto", "fortress", "mire", "crop")},
+                    history=self.ledger.list())
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(30)
+
+    def send(self, value, code=200, mime="application/json"):
+        if not isinstance(value, bytes):
+            value = json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(value)))
+        self.send_header("Cache-Control", "private, max-age=3600" if mime.startswith("image/") else "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        # A dashboard can close or refresh while a poll is in flight.
+        with suppress(ConnectionError):
+            self.end_headers()
+            self.wfile.write(value)
+
+    def allow(self, private=False):
+        if self.headers.get("Host") != self.server.host:
+            return False
+        if self.headers.get("Origin", self.server.url) != self.server.url:
+            return False
+        return not private or self.headers.get("X-Atlas") == self.server.token
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if not self.allow(path.startswith("/api/")):
+            return self.send({"error": "Local access only. Reopen Atlas Ledger."}, 403)
+        if path in MEDIA:
+            file = ROOT / "web" / MEDIA[path]
+            body = file.read_bytes()
+            if path == "/":
+                body = body.replace(b"_LEDGER_TOKEN_", self.server.token.encode("ascii"))
+            return self.send(body, mime=mimetypes.guess_type(file.name)[0] or "application/octet-stream")
+        if path.startswith("/icon/"):
+            icon = self.server.icons.get(unquote(path[6:]))
+            if icon and icon.is_file() and icon.resolve().is_relative_to(ROOT / "data"):
+                return self.send(icon.read_bytes(), mime="image/png")
+        if path == "/api/capture":
+            return self.send(self.server.capture.status())
+        if path == "/api/closing" and self.server.exit_desktop:
+            return self.send({"closing": self.server.closing.wait(20)})
+        if path in ("/api/boot", "/api/scans", "/api/wealth", "/api/snapshots",
+                    "/api/activity", "/api/tracking", "/api/learning"):
+            try:
+                if path == "/api/activity":
+                    return self.send(self.server.tracking.activity(self.server.snapshots))
+                if path == "/api/tracking":
+                    return self.send(self.server.tracking.options())
+                if path == "/api/learning":
+                    return self.send(self.server.learning.state())
+                if path == "/api/snapshots":
+                    return self.send(self.server.snapshots.state())
+                if path == "/api/wealth":
+                    return self.send(self.server.wealth.state())
+                if path == "/api/scans":
+                    return self.send(self.server.data.read("scans", []))
+                return self.send(self.server.boot())
+            except (OSError, ValueError):
+                return self.send({"error": "Could not read the local text files. Check the local folder."}, 500)
+        return self.send({"error": "Unknown route."}, 404)
+
+    def do_POST(self):
+        if not self.allow(True):
+            return self.send({"error": "Reopen the app to reconnect."}, 403)
+        path = urlsplit(self.path).path
+        try:
+            image = path == "/api/import" or path.startswith("/api/read/")
+            limit = MAX_IMAGE_BYTES if image else 1024 * 1024
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= limit:
+                return self.send({"error": "Empty or oversized input. Use a screenshot up to 32 MiB."}, 413)
+            raw = self.rfile.read(length)
+            if len(raw) != length:
+                raise ValueError("Incomplete input. Try again.")
+            if image:
+                source = None if path == "/api/import" else path[10:]
+                if source is not None and source not in SOURCES:
+                    raise ValueError("Unsupported panel.")
+                result = self.server.scanner.scan(raw, source)
+                if source is None:
+                    modified = self.headers.get("X-Atlas-Modified", "")
+                    if modified.isascii() and modified.isdecimal() and len(modified) <= 13:
+                        seconds = int(modified) / 1000
+                        if 0 < seconds <= datetime.now(timezone.utc).timestamp():
+                            result["file_modified"] = datetime.fromtimestamp(seconds, timezone.utc).isoformat()
+                    self.server.data.append(result)
+                return self.send(result)
+            payload = json.loads(raw)
+            if path == "/api/sync":
+                return self.send(self.server.capture.sync(payload))
+            if path == "/api/exit" and self.server.exit_desktop and payload == {"exit": True}:
+                self.send({"ok": True})
+                self.server.exit_desktop()
+                return
+            if path == "/api/tab-colors":
+                if (not isinstance(payload, dict) or set(payload) - (set(tab_names(self.server.data)) | {"inventory"})
+                        or any(not isinstance(v, str) or not re.fullmatch(r"#[\dA-Fa-f]{6}", v, re.ASCII)
+                               for v in payload.values())):
+                    raise ValueError("Choose a valid colour for each tab.")
+                self.server.data.put("tab_colors", payload)
+                return self.send(payload)
+            if path == "/api/tabs":
+                if not isinstance(payload, dict):
+                    raise ValueError("Invalid tab names.")
+                return self.send(tab_names(self.server.data, payload))
+            if path == "/api/wealth":
+                return self.send(self.server.wealth.action(payload))
+            if path == "/api/snapshots":
+                return self.send(self.server.snapshots.action(payload))
+            if path == "/api/tracking":
+                return self.send(self.server.tracking.configure(payload))
+            if path == "/api/learning":
+                if isinstance(payload, dict) and payload.get("action") == "forget":
+                    return self.send(self.server.learning.action(payload))
+                return self.send(self.server.data.correct_slot(payload, self.server.learning,
+                                                               self.server.tracking.catalog))
+            if path == "/api/capture":
+                if not isinstance(payload, dict) or set(payload) != {"auto"}:
+                    raise ValueError("Invalid auto-scan setting.")
+                return self.send(self.server.capture.set_auto(payload["auto"]))
+            if path == "/api/preview":
+                return self.send(preview(payload))
+            if path == "/api/save":
+                return self.send(self.server.ledger.save(payload))
+            if path == "/api/market":
+                if type(payload) is not bool:
+                    raise ValueError("Expected a checkbox value.")
+                self.server.data.put("preferences", {"market": payload})
+                return self.send({"ok": True})
+            if path == "/api/review":
+                return self.send(self.server.data.update_capture(payload))
+            if path == "/api/prices":
+                if not isinstance(payload, dict) or any(
+                    type(v) not in (float, int) or not 0 <= v <= 1e12 or not math.isfinite(v)
+                    for v in payload.values()
+                ):
+                    raise ValueError("Unit prices must be finite, non-negative numbers.")
+                self.server.data.put("prices", payload)
+                return self.send({"ok": True})
+            self.send({"error": "Unknown route."}, 404)
+        except (ValueError, RecursionError, OverflowError) as error:
+            self.send({"error": str(error) or "Invalid input."}, 400)
+        except OSError:
+            self.send({"error": "Could not read the image or write the local file. Check file permissions."}, 500)
+        except Exception as error:
+            print("Local request failed.", type(error).__name__, file=sys.stderr)
+            self.send({"error": "Unexpected reader error. Check the screenshot and retry."}, 500)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--port", type=int, default=0)
+    parser.add_argument("--data-dir", type=Path, default=APP_DIR / "local")
+    parser.add_argument("--calibrate", nargs="+", type=Path, metavar="PNG")
+    args = parser.parse_args()
+    if sys.platform == "win32" and getattr(sys, "frozen", False) and not args.no_browser and not args.calibrate:
+        from atlas.desktop import LaunchEvent, run_desktop
+        with LaunchEvent(args.data_dir) as launch:
+            if not launch.primary:
+                launch.reopen()
+                return
+            with LocalApp(args.data_dir, Scanner(ROOT), args.port, auto_default=True) as http:
+                http.start_capture()
+                run_desktop(http, ROOT / "atlas.ico", launch)
+        return
+    scanner = Scanner(ROOT)
+    if args.calibrate:
+        readings = []
+        for n, file in enumerate(args.calibrate, 1):
+            capture = scanner.scan(file.read_bytes())
+            readings.append(capture)
+            inv, tab = capture["inventory"], capture["tab"] or {}
+            print(n, inv["elapsed_ms"], "ms inventory", len(inv["items"]), "stacks |",
+                  tab.get("kind"), len(tab.get("items", [])), "slots |", capture["elapsed_ms"], "ms total")
+        LocalData(args.data_dir).put("calibration", readings)
+        return
+    with LocalApp(args.data_dir, scanner, args.port) as http:
+        http.start_capture()
+        print(http.url, flush=True)
+        print("\nAtlas Ledger is running locally. Keep this window open while you use the dashboard.")
+        print("If the page does not open, copy the address above into your browser.")
+        if http.capture.status()["available"]:
+            print("F8 syncs the visible stash tab. Auto-scan tracks loot at your hideout stash.")
+        print("Press Ctrl+C here to stop scanning and close Atlas Ledger.\n", flush=True)
+        if not args.no_browser:
+            webbrowser.open(http.url)
+        try:
+            http.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        if sys.platform != "win32" or not getattr(sys, "frozen", False) or "--no-browser" in sys.argv:
+            raise
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, str(error), "Atlas Ledger could not run", 0x10)
+        sys.exit(1)

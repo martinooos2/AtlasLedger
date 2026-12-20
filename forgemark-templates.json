@@ -1,0 +1,121 @@
+{
+  "eternal-gold": {
+    "name": "Eternal Gold",
+    "file": "PerfectVermilionGold.png",
+    "sha256": "3d7530a6824c7f2bd843fcdfd6fc0f346d22e039d569c23a06685340ef16f030",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L1BlcmZlY3RWZXJtaWxpb25Hb2xkIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/7d6fd59d76/PerfectVermilionGold.png"
+  },
+  "undying-hide": {
+    "name": "Undying Hide",
+    "file": "PerfectScarletHide.png",
+    "sha256": "95dd70c3b4f9a721b4de3e90a423f70653cb648d9532bba6a4fe6c3678b9a7db",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L1BlcmZlY3RTY2FybGV0SGlkZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/e9881fff5b/PerfectScarletHide.png"
+  },
+  "sovereign-iron": {
+    "name": "Sovereign Iron",
+    "file": "PerfectCrimsonIron.png",
+    "sha256": "3190667a44c9e46b0625170f54c442c02196da4717e2f8dfca71ea01f3b33abf",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L1BlcmZlY3RDcmltc29uSXJvbiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/a552191766/PerfectCrimsonIron.png"
+  },
+  "auric-gold": {
+    "name": "Auric Gold",
+    "file": "RefinedVermilionGold.png",
+    "sha256": "ed9e3dce6ec9380219b7b78ac804b46d1653c8f2aa2c70ff5eed1e57a4d48b50",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L1JlZmluZWRWZXJtaWxpb25Hb2xkIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/09fd662c70/RefinedVermilionGold.png"
+  },
+  "sanguine-iron": {
+    "name": "Sanguine Iron",
+    "file": "RefinedCrimsonIron.png",
+    "sha256": "8a88380cca0b4421ef457344d59502c7b1219e305a4dd0f353aed15fb0c8a9a9",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L1JlZmluZWRDcmltc29uSXJvbiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/a64655b8d9/RefinedCrimsonIron.png"
+  },
+  "bloodvial-of-komaki": {
+    "name": "Bloodvial of Komaki",
+    "file": "KaruiBossBloodVial.png",
+    "sha256": "2ea255ae12cfd80c7286e094c99d374cb35706292f88b8f4a4765bf36f6f6e13",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L0thcnVpQm9zc0Jsb29kVmlhbCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/c806420aa9/KaruiBossBloodVial.png"
+  },
+  "bloodvial-of-sevira": {
+    "name": "Bloodvial of Sevira",
+    "file": "VampireBossBloodVial1.png",
+    "sha256": "33d0837f65722ea12addd03fd64af5ddbbd4d96b2f7dfb4beb7cb5d484ab2687",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L1ZhbXBpcmVCb3NzQmxvb2RWaWFsMSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/3402112887/VampireBossBloodVial1.png"
+  },
+  "bloodvial-of-eldra": {
+    "name": "Bloodvial of Eldra",
+    "file": "EzomyteBossBloodVial.png",
+    "sha256": "34ca24b17ed3207f23373fcb831313db61e2e01478bcd9fddc900958a18e6ac0",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L0V6b215dGVCb3NzQmxvb2RWaWFsIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/3e60aa1a98/EzomyteBossBloodVial.png"
+  },
+  "incurable-hide": {
+    "name": "Incurable Hide",
+    "file": "RefinedScarletHide.png",
+    "sha256": "069560056f045a5e0b04b2d4af0a239e3faf05806103756ac638ee832b2479ba",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L1JlZmluZWRTY2FybGV0SGlkZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/f1448df906/RefinedScarletHide.png"
+  },
+  "raw-bloodstone": {
+    "name": "Raw Bloodstone",
+    "file": "RawBloodstone.png",
+    "sha256": "600ccb2431b42be6acfba90c61f967dd2fa76b4180b2bd4199bdf2eea8f9aaf6",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L1Jhd0Jsb29kc3RvbmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/95008eae0a/RawBloodstone.png"
+  },
+  "crimson-silver": {
+    "name": "Crimson Silver",
+    "file": "CrimsonSilver.png",
+    "sha256": "d16fdfb6eeef8ff0f83869c3d71396edc07edf1a81af10fd921fa3a554bd360a",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L0NyaW1zb25TaWx2ZXIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/1ebcd536bf/CrimsonSilver.png"
+  },
+  "bloodvial-of-rithva": {
+    "name": "Bloodvial of Rithva",
+    "file": "MarakethBossBloodVial.png",
+    "sha256": "d06bab13fed6f019da8ba632ac91771f41fd4eb69e81af5c06838c367fbb7c84",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L01hcmFrZXRoQm9zc0Jsb29kVmlhbCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/876a79416d/MarakethBossBloodVial.png"
+  },
+  "vermilion-gold": {
+    "name": "Vermilion Gold",
+    "file": "VermilionGold.png",
+    "sha256": "2ac7534e5f157a137f55518a172bacaf426ac40832a3ee7c932d4a53fb560b8c",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L1Zlcm1pbGlvbkdvbGQiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8cf864d795/VermilionGold.png"
+  },
+  "crimson-copper": {
+    "name": "Crimson Copper",
+    "file": "CrimsonCopper.png",
+    "sha256": "15f87d010d05a8b127f2228e9a4d1a03fb96aa9eb9d045595d5929220bb49a21",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L0NyaW1zb25Db3BwZXIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/20c1c74385/CrimsonCopper.png"
+  },
+  "crimson-leather": {
+    "name": "Crimson Leather",
+    "file": "CrimsonLeather.png",
+    "sha256": "bfc359a976b1b591b3399bee63598657fc4541c7368a9441774d0951a5df84bd",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L0NyaW1zb25MZWF0aGVyIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/f8caa0955a/CrimsonLeather.png"
+  },
+  "scarlet-hide": {
+    "name": "Scarlet Hide",
+    "file": "ScarletHide.png",
+    "sha256": "798230a8e02572d472415f45e5a072e240932a7108b6b1ba9f7cba7f2c5138a2",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L1NjYXJsZXRIaWRlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/f101a11bb8/ScarletHide.png"
+  },
+  "crimson-iron": {
+    "name": "Crimson Iron",
+    "file": "CrimsonIron.png",
+    "sha256": "a10b6e52ce7c0f6349fc56bbae2998fea845a352ff275f30e7870226ad218aa0",
+    "category": "Forgemarks",
+    "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ29ucXVlcm9yc29mV3JhZWNsYXN0L0NyaW1zb25Jcm9uIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ca5aa71a65/CrimsonIron.png"
+  }
+}

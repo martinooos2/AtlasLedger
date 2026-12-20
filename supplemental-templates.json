@@ -1,0 +1,320 @@
+{
+  "ancient-potent-liquid-ferocity": {
+    "name": "Ancient Potent Liquid Ferocity",
+    "file": "0274721bd5_TimlessUniqueConstructsEmotion.png",
+    "sha256": "a3ca662d4693862a20c09c4e136aafeae9e7b8f0c0102a7ce6f409c383d97a2b",
+    "category": "Delirium"
+  },
+  "ancient-diluted-liquid-ire": {
+    "name": "Ancient Diluted Liquid Ire",
+    "file": "37c3144cb7_TimelostDilutedDistilledIre.png",
+    "sha256": "1f4bed760d2ea8fd39a39759f38f57145f5672601f6df2375fb7f00e5eda652e",
+    "category": "Delirium"
+  },
+  "ancient-diluted-liquid-guilt": {
+    "name": "Ancient Diluted Liquid Guilt",
+    "file": "adc7474910_TimelostDilutedDistilledGuilt.png",
+    "sha256": "e5e84727aecd346b3ffa6274b3c3855cd1198b9b8d6c8cb02f1a3a616d7f92bb",
+    "category": "Delirium"
+  },
+  "ancient-diluted-liquid-greed": {
+    "name": "Ancient Diluted Liquid Greed",
+    "file": "8ef165042d_TimelostDilutedDistilledGreed.png",
+    "sha256": "0088aaa68bd3e480d2bb906ea61632790450e667b6c64b37125d2caca6f07e27",
+    "category": "Delirium"
+  },
+  "ancient-liquid-envy": {
+    "name": "Ancient Liquid Envy",
+    "file": "8135fea7ea_TimelostDistilledEnvy.png",
+    "sha256": "6c926d745d7f9e71dac93f8a1aac28e9c190a90f22baaf6fb5fdf80b4f825b12",
+    "category": "Delirium"
+  },
+  "ancient-liquid-disgust": {
+    "name": "Ancient Liquid Disgust",
+    "file": "692d116504_TimelostDistilledDisgust.png",
+    "sha256": "e779f38ddf2fea274ccdd822fb881b5fe1c22ba2a761941125435f9d20a1f529",
+    "category": "Delirium"
+  },
+  "ancient-liquid-despair": {
+    "name": "Ancient Liquid Despair",
+    "file": "20d8801d9f_TimelostDistilledDespair.png",
+    "sha256": "9636e6957fd0dbf615feb3730ecf890bf4a1183b1783bbbe3411f0d93fc2aa85",
+    "category": "Delirium"
+  },
+  "ancient-concentrated-liquid-fear": {
+    "name": "Ancient Concentrated Liquid Fear",
+    "file": "5beedf767c_TimelostConcentratedDistilledFear.png",
+    "sha256": "d0eed41beead1d541dc73b662c0000d1c511be11719da87c783a0d34acda7621",
+    "category": "Delirium"
+  },
+  "lavish-wombgift": {
+    "name": "Lavish Wombgift",
+    "category": "Breach",
+    "file": "862e8dc640_BreachFruit2.png",
+    "sha256": "1fde7f76f8c294504f9c4854e3774e3b3729fe6d7cfce4d16d44952e004dd453"
+  },
+  "ornate-wombgift": {
+    "name": "Ornate Wombgift",
+    "category": "Breach",
+    "file": "417941663a_BreachFruit5.png",
+    "sha256": "235babf438bb8cc7acd3b27df78b6a81f9128316ed3fbc9797e8eff8883e594d"
+  },
+  "banded-wombgift": {
+    "name": "Banded Wombgift",
+    "category": "Breach",
+    "file": "c167db8337_BreachFruit1.png",
+    "sha256": "1e26841cfee3ff257fd8fca0a09a443687413388d5c0cf160f0b69887d74cb02"
+  },
+  "signet-wombgift": {
+    "name": "Signet Wombgift",
+    "category": "Breach",
+    "file": "8fafaf71c7_BreachFruit3.png",
+    "sha256": "cd8776dcbe22d169f2fc3defec624ee7183c405f2897172af0c44b0807e2c2bf"
+  },
+  "revelatory-wombgift": {
+    "name": "Revelatory Wombgift",
+    "category": "Breach",
+    "file": "b411c4cab3_BreachFruit4.png",
+    "sha256": "a411db33c8373d8a5bf578a6e28b28ffbaa7f603ce9813d3a433f94b3947e993"
+  },
+  "lesser-essence-of-the-body": {
+    "name": "Lesser Essence of the Body",
+    "category": "Essences",
+    "file": "fb88bb3951_LifeEssenceLesser.png",
+    "sha256": "0ae76b0ae1622585729339dd7168952455822e90ade14b0fadb8be4ba2dc0ea8"
+  },
+  "lesser-essence-of-the-mind": {
+    "name": "Lesser Essence of the Mind",
+    "category": "Essences",
+    "file": "35a1d11465_ManaEssenceLesser.png",
+    "sha256": "e0c2cb3ca217c78a3017b77918c815f09541fe4c0226594ed90f5ac3784a744d"
+  },
+  "lesser-essence-of-enhancement": {
+    "name": "Lesser Essence of Enhancement",
+    "category": "Essences",
+    "file": "ec9da3aad1_DefencesEssenceLesser.png",
+    "sha256": "bc9a039e1fe67ed6060363e83dd628282f08d79a4bb5cc825d9e97cf1b08e378"
+  },
+  "lesser-essence-of-abrasion": {
+    "name": "Lesser Essence of Abrasion",
+    "category": "Essences",
+    "file": "21723a9133_PhysicalEssenceLesser.png",
+    "sha256": "3a0879108731ec1e8a3d304b9b5994e791d0d90f22fa9107885120073116f544"
+  },
+  "lesser-essence-of-flames": {
+    "name": "Lesser Essence of Flames",
+    "category": "Essences",
+    "file": "2e190c2f7f_FireEssenceLesser.png",
+    "sha256": "8549e4d56e1e3365f8c4b85c801f6c846997ce05e394e6282200a2c66caf0e26"
+  },
+  "lesser-essence-of-ice": {
+    "name": "Lesser Essence of Ice",
+    "category": "Essences",
+    "file": "7022aec9e5_ColdEssenceLesser.png",
+    "sha256": "05d49963522b9dab757ee784a4b597ac7df0894c0f8976f3c430d3defeea4d17"
+  },
+  "lesser-essence-of-electricity": {
+    "name": "Lesser Essence of Electricity",
+    "category": "Essences",
+    "file": "49193c5226_LightningEssenceLesser.png",
+    "sha256": "e49d5c14c4c0d49d079e18aa95fa061758310eaba3622fb842505ce23c47b216"
+  },
+  "lesser-essence-of-grounding": {
+    "name": "Lesser Essence of Grounding",
+    "category": "Essences",
+    "file": "fa8f1431fb_LightningResistanceEssenceLesser.png",
+    "sha256": "6c242df90965bf54120c76768b3e576576dd3a7500489e951b2e7ea3d4a96f3a"
+  },
+  "lesser-essence-of-ruin": {
+    "name": "Lesser Essence of Ruin",
+    "category": "Essences",
+    "file": "39ed21f57a_ChaosEssenceLesser.png",
+    "sha256": "c9969f93da64f8a51579a6afcbf908b7d49f03b5040a34ea8a540a3d135dd28e"
+  },
+  "lesser-essence-of-command": {
+    "name": "Lesser Essence of Command",
+    "category": "Essences",
+    "file": "3681453df4_AllyEssenceLesser.png",
+    "sha256": "c2dc721461cd929352b78a18931ff313f4c9cd577b5fc6d764d8f3f50661b5a4"
+  },
+  "lesser-essence-of-battle": {
+    "name": "Lesser Essence of Battle",
+    "category": "Essences",
+    "file": "7cff2d5df7_AttackEssenceLesser.png",
+    "sha256": "40af6f4b92fd427808b2caef1f8a2bab3097892c08009e64fa630702ae43f673"
+  },
+  "lesser-essence-of-alacrity": {
+    "name": "Lesser Essence of Alacrity",
+    "category": "Essences",
+    "file": "837a9c2d66_SpeedCasterEssenceLesser.png",
+    "sha256": "567c431c16b7ab970a474e5730b9f8c7fb56019c64d82ead54db7b597c554b9c"
+  },
+  "lesser-essence-of-opulence": {
+    "name": "Lesser Essence of Opulence",
+    "category": "Essences",
+    "file": "9d85275442_RarityResistanceEssenceLesser.png",
+    "sha256": "60b4bf11350735b9681d5062a6159acfe5a0790aff939c545b9b5a6a8ddca958"
+  },
+  "essence-of-enhancement": {
+    "name": "Essence of Enhancement",
+    "category": "Essences",
+    "file": "e1e5c1ccb8_DefencesEssence.png",
+    "sha256": "76ce138c5956649074860a817fdd1b158483a8a1b61970acafe3fe8dfe7d873b"
+  },
+  "essence-of-abrasion": {
+    "name": "Essence of Abrasion",
+    "category": "Essences",
+    "file": "e52cd05eeb_PhysicalEssence.png",
+    "sha256": "4d9fb18ad404105a7594cc0f21ad3346ac3cacc8fcdb8be4923462291f90fd1f"
+  },
+  "essence-of-insulation": {
+    "name": "Essence of Insulation",
+    "category": "Essences",
+    "file": "228d48a458_FireResistanceEssence.png",
+    "sha256": "11337b82cd9fdf78c11faf6ff6c087f712135d59809f702910eeaaeecf14fe78"
+  },
+  "essence-of-thawing": {
+    "name": "Essence of Thawing",
+    "category": "Essences",
+    "file": "d36e512699_ColdResistanceEssence.png",
+    "sha256": "b57cee85fc787779bd49909c46e648962b73418d63182e2d5e065173fe684dff"
+  },
+  "essence-of-electricity": {
+    "name": "Essence of Electricity",
+    "category": "Essences",
+    "file": "2c3725fdad_LightningEssence.png",
+    "sha256": "09d275e8c7afe2602522909e3e9efdbe743e313e7a5ef41e10786448a999d25d"
+  },
+  "essence-of-grounding": {
+    "name": "Essence of Grounding",
+    "category": "Essences",
+    "file": "f752fa5ed2_LightningResistanceEssence.png",
+    "sha256": "6235778d93173e3d85f6971e996fb8e79b3220672f0c59ed76c5109d72c6be56"
+  },
+  "essence-of-ruin": {
+    "name": "Essence of Ruin",
+    "category": "Essences",
+    "file": "5f0d3c7014_ChaosEssence.png",
+    "sha256": "efc05d2d65f807ec04f6ba1fa6874617a57c425becb8aa93355ff88710388523"
+  },
+  "essence-of-command": {
+    "name": "Essence of Command",
+    "category": "Essences",
+    "file": "7150f695c2_AllyEssence.png",
+    "sha256": "f4acbe9c44b0f0e6d0127624310c1ba7f06a84247c79c80806ca8738c5694ca2"
+  },
+  "essence-of-battle": {
+    "name": "Essence of Battle",
+    "category": "Essences",
+    "file": "3cece29e19_AttackEssence.png",
+    "sha256": "0f14eeae76012e8c3b728009d7d34ad29fba64b2aa8d77839c8f5b2e94bf1b7f"
+  },
+  "essence-of-sorcery": {
+    "name": "Essence of Sorcery",
+    "category": "Essences",
+    "file": "6bb099115a_CasterEssence.png",
+    "sha256": "f102b747837a8ead5d59e57b4cfddf90ba9c57532eb1deab5664090f079c40c5"
+  },
+  "essence-of-haste": {
+    "name": "Essence of Haste",
+    "category": "Essences",
+    "file": "affda36f07_SpeedEssence.png",
+    "sha256": "7cdda10ae6237c8d22ba41a2a0328cb3e345033ef5cdc12e83f1d205cc3ce2b7"
+  },
+  "essence-of-alacrity": {
+    "name": "Essence of Alacrity",
+    "category": "Essences",
+    "file": "2a866d411b_SpeedCasterEssence.png",
+    "sha256": "12d2f132a6c1d24e69804f796ae3ffa73d83d6cd7401219bfb91b5f7c37436fc"
+  },
+  "essence-of-the-infinite": {
+    "name": "Essence of the Infinite",
+    "category": "Essences",
+    "file": "58f9516082_AttributeEssence.png",
+    "sha256": "20970283867350fdb0c3c45b2be304ef008ac3afaa35f8f4d55a8a73c1805796"
+  },
+  "essence-of-opulence": {
+    "name": "Essence of Opulence",
+    "category": "Essences",
+    "file": "1b79acb619_RarityResistanceEssence.png",
+    "sha256": "31325c1d2b320b00dfdb629f538497085f40ce5c471be9bd70cd2ddf47a4c38e"
+  },
+  "greater-essence-of-flames": {
+    "name": "Greater Essence of Flames",
+    "category": "Essences",
+    "file": "9b8d6e7b4e_GreaterFireEssence.png",
+    "sha256": "9f9a223aa9a45702201d6cfd63ac0d270eafbbe0662dac776f34c909092afa6e"
+  },
+  "greater-essence-of-battle": {
+    "name": "Greater Essence of Battle",
+    "category": "Essences",
+    "file": "e2bb5332b8_GreaterAttackEssence.png",
+    "sha256": "7280cf7fbd1ffec3c73e4735d721391f11ee966d411fb39461b5657c357fcb31"
+  },
+  "greater-essence-of-haste": {
+    "name": "Greater Essence of Haste",
+    "category": "Essences",
+    "file": "5a72f95c24_GreaterSpeedEssence.png",
+    "sha256": "49d8051e2d361bd06da9203067e11b63fddd7c8fc6f9823ff8e62c9f524fb96c"
+  },
+  "greater-essence-of-alacrity": {
+    "name": "Greater Essence of Alacrity",
+    "category": "Essences",
+    "file": "b77c25162f_GreaterSpeedCasterEssence.png",
+    "sha256": "56f2fe50e11ff99d955676e76130743661663420a81b91b5298daf18ff76b426"
+  },
+  "perfect-essence-of-the-mind": {
+    "name": "Perfect Essence of the Mind",
+    "category": "Essences",
+    "file": "84410174b2_ManaEssencePerfect.png",
+    "sha256": "37898d3b3658e77b698c4b38b43bc1171603addb3643c4889fc96a0a3f5f44cc"
+  },
+  "perfect-essence-of-thawing": {
+    "name": "Perfect Essence of Thawing",
+    "category": "Essences",
+    "file": "71b05376d6_ColdResistanceEssencePerfect.png",
+    "sha256": "6c4fc7000d8bb37c33799e0d8470ee3f4e6bef8c6b6edcd02913d74abaf8e053"
+  },
+  "perfect-essence-of-grounding": {
+    "name": "Perfect Essence of Grounding",
+    "category": "Essences",
+    "file": "10c362c717_LightningResistanceEssencePerfect.png",
+    "sha256": "4786e002322426fd1f09e73b5815654ccd126dfb09628fced1d097f26fe39ca1"
+  },
+  "perfect-essence-of-ruin": {
+    "name": "Perfect Essence of Ruin",
+    "category": "Essences",
+    "file": "ab17828e71_ChaosEssencePerfect.png",
+    "sha256": "37ee2e751eeab4004ec8b8a73770a5d4ee7ba8c1cb89ffd4ced78636be7e4c68"
+  },
+  "perfect-essence-of-command": {
+    "name": "Perfect Essence of Command",
+    "category": "Essences",
+    "file": "0e06dceedc_AllyEssencePerfect.png",
+    "sha256": "d52b1118543cb8cc277832582e4f72495bb1ce038788087b21e51f24d1f8f6a2"
+  },
+  "perfect-essence-of-haste": {
+    "name": "Perfect Essence of Haste",
+    "category": "Essences",
+    "file": "93df0c5b25_SpeedEssencePerfect.png",
+    "sha256": "90384013c8b57a22af364d5e287de063e8a43ad26337ea3462823cfe21f55c8a"
+  },
+  "perfect-essence-of-alacrity": {
+    "name": "Perfect Essence of Alacrity",
+    "category": "Essences",
+    "file": "7108cba28f_SpeedCasterEssencePerfect.png",
+    "sha256": "67a1f7d7980946c4a6b7b47701be7416c03ae3fe3cfc060da57251ef3a8cc25f"
+  },
+  "perfect-essence-of-seeking": {
+    "name": "Perfect Essence of Seeking",
+    "category": "Essences",
+    "file": "3d5125e9d6_CriticalEssencePerfect.png",
+    "sha256": "231a35f3960f74def8bd2504bdf9a820a7745184078c3c78467525586a8ad03b"
+  },
+  "uncut-skill-gem-20": {
+    "name": "Uncut Skill Gem (Level 20)",
+    "category": "Uncut Skill Gems",
+    "file": "97f0ceba15_UncutSkillGem.png",
+    "sha256": "536934f3e3e349bf3bd2efd668c34ce28afb0d97264e0d417932099f8f1fffaa"
+  }
+}

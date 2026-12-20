@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="atlas" content="_LEDGER_TOKEN_">
+  <title>Atlas Ledger · Path of Exile 2</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/ui.css">
+  <link rel="stylesheet" href="/dashboard.css">
+  <link rel="stylesheet" href="/chart.css">
+  <link rel="stylesheet" href="/exports.css">
+  <link rel="stylesheet" href="/activity.css">
+  <link rel="stylesheet" href="/tracking.css">
+  <script defer src="/ui.js"></script>
+  <script defer src="/chart.js"></script>
+  <script defer src="/exports.js"></script>
+  <script defer src="/dashboard.js"></script>
+  <script defer src="/wealth.js"></script>
+  <script defer src="/tracking.js"></script>
+  <script defer src="/activity.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="/mark.svg" alt="" width="40" height="40">Atlas Ledger</div>
+  <nav aria-label="Views">
+    <button data-view="stash" class="active"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z M4 4l5 5m6 0 5-5M4 20l5-5m6 0 5 5 M12 9l3 3-3 3-3-3Z"/></svg>Stash</button>
+    <button data-view="farm"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 8-2-2 8-8 2Z M9 9l6 6"/></svg>Farming</button>
+    <button data-view="history"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l4 2"/></svg>Sessions</button>
+  </nav>
+  <div id="liveScan" hidden>
+    <button id="autoScan" type="button" role="switch" aria-label="Auto-scan" aria-checked="false" aria-describedby="autoState captureHint">
+      <span class="switchTrack" aria-hidden="true"></span><span>Auto-scan <span id="autoState">Off</span></span>
+    </button>
+    <button type="button" id="sync" title="Set up or refresh your affinity stash tabs">Sync</button>
+  </div>
+  <select id="dataset" aria-label="Scan set"><option value="live">My scans</option><option value="test">Test scans</option></select>
+  <button id="help" class="circle" aria-label="How to use Atlas Ledger">?</button>
+  <button id="exitApp" hidden title="Stop scanning and exit Atlas Ledger">Exit</button>
+</header>
+<div id="toast" role="status" hidden></div>
+<main id="stash" class="page" aria-label="Wealth tracker">
+  <div id="syncProgress" role="status" hidden></div>
+  <p id="watchStatus" hidden></p>
+  <div id="overview">
+    <section id="wealthChart" aria-label="Wealth history"></section>
+    <section id="snapshotStats" class="summaryBox" aria-label="Snapshot summary" hidden></section>
+    <section class="summaryBox" id="breakdown">
+      <div class="summaryTop"><h2>Breakdown</h2>
+        <div class="segment" role="group" aria-label="Breakdown units">
+          <button id="divines" aria-pressed="true">Divines</button><button id="percent" aria-pressed="false">Percentage</button>
+        </div>
+      </div>
+      <div id="breakdownItems"></div>
+    </section>
+  </div>
+  <div id="workspace">
+    <aside aria-label="Stash and snapshots">
+      <div class="segment" id="switchView" role="group" aria-label="Display">
+        <button id="showTabs" aria-pressed="true">Tabs</button>
+        <button id="showSnapshots" aria-pressed="false">Snapshots</button>
+      </div>
+      <div id="tabsPane">
+        <label class="all"><input type="checkbox" id="all" checked>All tabs<span id="selection" class="muted"></span></label>
+        <div id="tabList"></div>
+        <button class="link sideAction" id="editTabs" hidden><span data-icon="pencil"></span>Edit synced tabs</button>
+        <button class="link sideAction" id="fix"><span data-icon="check"></span>Review a tab</button>
+        <div id="sideHelp"></div>
+      </div>
+      <div id="snapshotsPane" hidden>
+        <div id="snapshotList" aria-label="Inventory snapshots"></div>
+        <div id="snapFilterBar">
+          <select id="scanFilter" aria-label="Filter inventory snapshots">
+            <option value="loot">Map loot</option><option value="all">All inventory scans</option><option value="changed">Changes only</option>
+          </select>
+          <button id="latestScan" type="button" class="link">Latest</button>
+        </div>
+      </div>
+      <button class="link sideAction" id="reviewMatches"><span data-icon="search"></span>Review matches <span id="reviewCount"></span></button>
+      <button class="link sideAction" id="tracking"><span data-icon="settings"></span>Tracking settings</button>
+      <button class="link sideAction" id="audit"><span data-icon="clock"></span>Scan log</button>
+    </aside>
+    <article>
+      <div class="tools">
+        <label class="searchBox"><span data-icon="search"></span><input id="query" type="search" placeholder="Search" aria-label="Search items" autocomplete="off"></label>
+        <div class="popWrap">
+          <button type="button" id="filters" aria-expanded="false" aria-controls="filterPanel"><span data-icon="filter"></span>Filters<span id="filterCount"></span></button>
+          <div class="popover" id="filterPanel" hidden>
+            <div class="spread"><b>Filter items</b><button class="link" id="resetFilters">Clear all</button></div>
+            <label>Category<select id="category"><option value="">All categories</option></select></label>
+            <label>Price status<select id="filter"><option value="all">All items</option><option value="priced">Priced</option><option value="unpriced">Unpriced</option><option value="pending">Needs review</option></select></label>
+            <label id="directionLabel">Change<select id="direction"><option value="any">Gains and costs</option><option value="gain">Gains</option><option value="loss">Costs</option></select></label>
+            <label>Minimum total in div<input type="number" step="any" min="0" placeholder="0" id="minPrice"></label>
+            <label id="groupChoice"><input type="checkbox" id="groupRows">Group by tab</label>
+            <button type="button" id="doneFilters" class="primary">Done</button>
+          </div>
+        </div>
+        <span id="selectedTotal" aria-live="polite"></span>
+        <span id="syncAge"></span>
+        <button id="refresh" aria-label="Refresh saved readings" title="Refresh saved readings" data-icon="refresh"></button>
+        <button id="sell" class="primary"><span data-icon="sell"></span>Sell</button>
+        <button id="addSnapshotItem" hidden>Add item</button>
+        <button id="strategyExport" class="primary" hidden>Export to strategy</button>
+        <div class="popWrap">
+          <button id="options" aria-label="More options" aria-expanded="false" data-icon="more"></button>
+          <div class="popover" id="morePanel" hidden>
+            <button id="import">＋ Import scans</button>
+            <input hidden type="file" id="newfiles" accept="image/png,image/jpeg" multiple>
+            <button id="watch">Watch folder</button>
+            <button id="download" type="button">Export selected CSV</button>
+            <button id="viewTrend">Show wealth graph</button>
+            <div class="market" hidden></div>
+            <span id="forceHint"><kbd>F8</kbd> Sync stash tab</span>
+            <p id="captureHint"></p>
+          </div>
+        </div>
+      </div>
+      <div id="liveMessage"><span id="captureStatus" role="status"></span><span id="captureCount"></span></div>
+      <div id="scanNotes"></div>
+      <div id="holdings"></div>
+      <div class="spread" id="stats"></div>
+    </article>
+  </div>
+</main>
+<main id="farm" class="page single" hidden>
+  <div class="line heading">
+    <div><h1>Farming session</h1><p>Compare the same panel before and after a run. Check for stash transfers.</p></div>
+    <div class="line"><button id="recent" disabled>Use last two scans</button><button id="reset">New session</button><button class="primary" id="save" disabled>Save session</button></div>
+  </div>
+  <div class="panel setup">
+    <label>Panel<select id="source"><option value="inventory">Inventory</option><option value="currency">Currency</option><option value="delirium">Delirium</option><option value="ritual">Ritual</option><option value="runes">Runes</option><option value="essence">Essence</option></select></label>
+    <label>Strategy<input id="strategy" value="Delirium" list="strategies" maxlength="100"></label>
+    <datalist id="strategies"><option>Delirium</option><option>Grand Mirror</option><option>Simulacrum</option><option>Breach</option><option>Ritual</option><option>Abyss</option><option>Citadel rushing</option></datalist>
+    <label>Maps / runs<input id="maps" type="number" value="1" min="1"></label>
+    <label>Minutes<input id="minutes" type="number" min="0.01" step="any" placeholder="Duration"></label>
+    <label>Cost in div<input id="cost" type="number" min="0" value="0" step="any"></label>
+    <button id="timer">Start timer</button>
+  </div>
+  <div id="examples" class="line" hidden>
+    <span>Inventory examples</span>
+    <button data-example="value">Empty → loot</button>
+    <button data-example="move">Rearranged</button>
+    <button data-example="empty">Inventory cleared</button>
+    <button data-example="grotto" hidden>Hidden Grotto</button>
+    <button data-example="fortress" hidden>Fortress</button>
+    <button data-example="mire" hidden>Mire</button>
+    <button data-example="crop" hidden>Inventory crop</button>
+    <small>Preview only</small>
+  </div>
+  <p id="exampleNote" class="hint" hidden>Using an empty inventory as an example starting point. Scrolls of Wisdom and Omens of Amelioration appear across maps, so they start unchecked as possible carryovers. Adjust “Count as loot” below.</p>
+  <div id="pairs"></div>
+  <div id="results" class="panel"></div>
+  <div class="reconcile" hidden>
+    <strong id="comparison"></strong>
+    <span id="coverage"></span>
+    <label id="ack" hidden><input type="checkbox" id="partial"> Save a partial session and leave unresolved items out</label>
+  </div>
+  <div class="market" hidden></div>
+  <div class="line tabletop"><h2>Item changes</h2><span class="muted" id="report"></span></div>
+  <div class="scroll"><table id="changes">
+    <thead><tr><th>Item</th><th>Before</th><th>After</th><th>Change</th><th>Div / item</th><th>Revenue</th><th>Count as loot</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <label class="note">Session notes<input id="note" placeholder="Map layout, tablets, bosses, interruptions…" maxlength="2000"></label>
+  <p class="hint">Only positive, priced gains marked as loot count toward revenue. Include all spending in the cost field. Inspect any uncertain stacks before saving.</p>
+</main>
+<main id="history" class="page single" hidden>
+  <section id="activity" aria-label="Automatic mapping sessions and biggest drops"></section>
+  <div class="line heading"><div><h1>Wealth sessions</h1>
+    <p>Compare the combined value of your inventory and stash tabs. Automatic map loot is in Stash → Snapshots.</p></div>
+    <button class="primary" id="goSnapshots">View snapshots</button>
+  </div>
+  <section id="wealthSetup" class="panel" hidden>
+    <div class="line spread"><h2>New session</h2>
+      <div class="line"><input id="wealthName" placeholder="Session name (optional)" aria-label="Session name" maxlength="100">
+        <button id="wealthStart" class="primary" disabled>Start session</button></div>
+    </div>
+    <p id="wealthPanels"></p>
+    <p class="hint">Scan each tab before you start. Refresh those same tabs before saving so transfers between them cancel out.</p>
+  </section>
+  <section id="wealthLive" class="panel" hidden></section>
+  <div class="line tabletop"><h2>Saved wealth sessions</h2><span class="muted">Values use the same prices at both ends of each session.</span></div>
+  <div id="wealthList" class="scroll"></div>
+  <div class="line heading farmHistory"><div><h2>Farming runs</h2><p>Manual comparisons from Farming include the costs you entered.</p></div>
+  <div class="line"><input type="search" id="histquery" placeholder="Find a strategy" aria-label="Filter sessions"><button id="export">Export JSONL ↓</button></div></div>
+  <div id="histstats" class="panel"></div>
+  <div class="scroll"><table id="entries"><thead><tr><th>Strategy</th><th>Saved</th><th>Runs</th><th>Minutes</th><th>Costs</th><th>Net div</th><th>Div / h</th><th></th></tr></thead><tbody></tbody></table></div>
+</main>
+<footer><span>Atlas Ledger &nbsp; / &nbsp; 0.11</span><span id="foot">Local text storage · local/scans.json</span></footer>
+<dialog id="dialog"><div class="spread"><h2 id="dtitle"></h2><button class="circle" id="close" aria-label="Close dialog">×</button></div><div id="body"></div></dialog>
+<datalist id="catalog"></datalist>
+</body></html>

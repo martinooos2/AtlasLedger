@@ -1,0 +1,14 @@
+dialog:has(.ledgerExport){width:min(590px,96vw)}
+.ledgerExport .tradeFields{display:grid;grid-template-columns:1.55fr 1fr 1fr;gap:12px;margin:16px 0}
+.ledgerExport .tradeFields>*{display:grid;align-content:start;gap:6px;min-width:0;color:var(--muted);font-size:13px}
+.ledgerExport .tradeFields strong{font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.ledgerExport .tradeFields strong:not(.good,.bad){color:var(--text)}
+.ledgerExport .tradeFields input{width:100%;font-size:14px;color:var(--text)}
+.ledgerExport #saleList{display:block;width:100%;background:#212121;color:var(--text);padding:12px 14px;resize:vertical;min-height:110px;max-height:42vh;border:1px solid var(--edge);border-radius:4px;font:inherit;line-height:1.7}
+.ledgerExport #saleStatus{font-size:13px;color:var(--muted);min-height:1.5em;margin-top:8px}
+.ledgerExport .exportActions{justify-content:flex-end;gap:10px;margin-top:14px}
+@media(max-width:520px){
+  .ledgerExport .tradeFields{grid-template-columns:1fr 1fr}
+  .ledgerExport .tradeFields>*:first-child{grid-column:1/-1}
+  .ledgerExport .exportActions button{flex:auto}
+}

@@ -1,0 +1,180 @@
+# Atlas Ledger
+
+Atlas Ledger 0.11 is a local PoE 2 stash and farming tracker for Windows. It reads visible game panels and imported screenshots with TrueDiv's offline inventory engine. The dashboard connects to 127.0.0.1 and needs no game account.
+
+## Start here
+
+1. Double-click **Atlas Ledger.exe** in the portable folder. The dashboard opens in its own Microsoft Edge window without a terminal. If Edge is unavailable, the dashboard opens in your default browser.
+2. In **Stash**, use the left sidebar to switch between **Tabs** for current holdings and **Snapshots** for loot per scan. Select **My scans** for your own data. **Test scans** shows optional examples.
+3. If you minimize the dashboard, restore it from the Windows taskbar. Closing the dashboard leaves the app running. Find the compass in the system tray by the clock. Click the up arrow to reveal hidden icons if needed.
+4. Click the tray icon or right-click it and select **Open Atlas Ledger** to reopen the dashboard. To stop the app and scanner completely, select **Exit** in the dashboard or right-click the icon and select **Exit Atlas Ledger**.
+
+### Scan while playing
+
+1. The Windows app remembers the **Auto-scan** switch in **Stash** and the tray menu. Leave it on to read your stash in the hideout. **Active** means PoE 2 is focused and its local `Client.txt` confirms a hideout for that game process. **Paused** means the app is waiting for focus or a verified hideout. **Off** disables automatic reads until you enable them or start Sync.
+2. For initial setup, use **Stash → Sync**, choose the layouts in your affinity folder and click **Start sync**. In PoE 2, click each tab yourself or tap Left or Right. Wait about a second on each. **F8** refreshes just the visible stash tab, even with Auto-scan off. The game also receives F8, so check your key bindings.
+3. **Syncing** shows progress for new readings only. **Done syncing** means each selected layout has returned an item reading. The setup checklist pauses inventory tracking while active. Finishing or cancelling restores the previous Auto-scan mode.
+4. After each map, open the stash with your inventory visible. Auto-scan reads the inventory and visible tab on opening. Unload your loot, then keep the stash open for about a second so it can record the remaining inventory. The next map can now count new items in those same slots.
+5. Tab-strip clicks and Left or Right update the visible stash tab only. Rapid changes can skip intermediate tabs. **Stash → Scan log** lists individual readings, including stash-only scans.
+
+### Game capture troubleshooting
+
+Keep PoE 2 in focus, using windowed or borderless mode at least 720 pixels high. Auto-scan looks for the English Stash title and the inventory grid. Clear the stash search field and move the pointer off items. Overlays and exclusive fullscreen can interfere with capture. You can also import screenshots.
+
+Automatic reads, including tab changes during Sync, pause on the first logged area transition, while mapping, in town or when the log is unavailable. Re-enter your hideout if the log cannot confirm your area. F8 remains a manual stash-only shortcut. Closing the dashboard leaves the tray app running.
+
+### File imports
+
+Open **…** at the end of the **Stash** toolbar. **Import scans** accepts PNG or JPEG files up to 32 MiB. You can also drop files or paste a screenshot. For stash scans use the original game window with inventory open, no tooltip and an empty search field. For inventory alone, use the complete 12 × 5 grid at its original size with dividers visible. Importing an inventory crop preserves earlier stash balances.
+
+**Watch folder** in Edge or Chrome reads new or modified PNGs and JPEGs from your chosen directory. The watcher skips existing files, waits for the file to settle and stops when the page closes or you click **Stop watching**. Import times can be longer in background tabs. Check the import count when returning to the app.
+
+## Tabs and item values
+
+In **Stash → Tabs**, click a tab name to isolate it or combine locations with their checkboxes. Clear **Inventory** for stash alone. Use **Edit synced tabs** for local names and colors. **Review a tab** lets you correct the latest personal reading.
+
+Search by item name or open **Filters** for category, price status and minimum total in div. **Group by tab** organizes holdings by location. Click column headings to sort, check item rows to change **Selected total**, or click a price to override the unit rate.
+
+**… → Export selected CSV** downloads a spreadsheet-ready list. **Sell** prepares a local list of positively priced items with an optional discount. Copy it or download it as CSV. Atlas Ledger never posts a sale.
+
+The **Wealth** graph values recorded holdings at current rates. **Total** shows holdings over time. **Hourly** shows changes by clock hour and needs two readings. Choose **24 Hours**, **7 Days**, **30 Days** or **All time**. Each range ends at the latest reading. Hover over the line to inspect values.
+
+The tracker keeps one balance per recognized layout and cannot distinguish two tabs of the same layout by name. It cannot read unopened tabs. After transfers, refresh both locations to avoid double counting.
+
+| Location | Available in this build |
+| --- | --- |
+| Character inventory | 12 × 5 grid, icon matches and stack counts |
+| Currency | Fixed slots and some flexible slots. Flexible rows can show a count while the name awaits review. These rows have no value until confirmed |
+| Delirium | Liquid stacks, including Ancient variants, and the Simulacrum Splinter slot. Temporary crafting slots are skipped |
+| Ritual | Omen stacks. Equipment sockets excluded |
+| Runes and Essences | Selected pages and tiers. Ambiguous matches flagged |
+| Standard and Quad | Estimated occupied cells, which can include multi-cell gear |
+| Tablets | Estimated number visible on the current page. No use counts or mod valuation |
+
+This build was calibrated on 3440 × 1440 images with a keyboard and mouse layout. Geometry scales with window height. Other native resolutions, custom scaling and different UI modes still need real examples. The specialist readers expect the tab positions shown in the calibration set. If a reader rejects the layout, use an original full-window screenshot. Below 1080p the specialist counters require manual verification. Gear affixes and hidden item details cannot be inferred reliably from icons.
+
+## Automatic sessions and biggest drops
+
+The desktop app reads area transitions from the local PoE 2 Client.txt. It uses map names, instance identifiers and times to combine repeat visits. No chat is saved. Map timing continues while the dashboard is closed. Auto-scan controls panel capture. Exit the app to stop both.
+
+Open the stash within three minutes of returning to the hideout, before unloading. **Sessions** shows the map, time played, loot and hourly rate. Map openings without a reading show **No snapshot**. Click a map or a ranked drop to see its snapshot. **Biggest drops** ranks the top ten priced item stacks per map, using the current rates. Today starts at local midnight and This week starts on Monday. All time covers the available tracked map history. Multiple pickups of the same item on one map appear together.
+
+Active time covers map areas only. It excludes time in the hideout and side areas. **Tracking settings** sets the idle threshold, initially ten minutes. A gap that long between maps starts a separate session on the next entry. Within a map, time past the threshold on the Windows idle timer is paused while the app runs. No input contents are recorded. With no readable game log, automatic openings with loot provide estimated runs and times. There is no automatic deduction for waystones, tablets or consumables.
+
+**Stash → Tracking settings** also controls supplies excluded from loot in every inventory slot. Scroll of Wisdom and Omen of Amelioration are selected initially. Click × to count one again. These exclusions leave total wealth and raw readings intact.
+
+## Review matches
+
+Open **Stash → Review matches** or select the review link in a snapshot. Pick the reading and check the row and column against your game inventory. The percentage is icon similarity. Flagged only includes unresolved slots, low similarity and uncertain counters. Unresolved slots have no value until identified. A warning on an otherwise readable count means you should verify the estimate.
+
+Enter the item and quantity. **Save** corrects this slot. **Teach** also saves a compact visual signature locally so later matches can reuse the name. The count is read again every time. An unknown quantity still needs review. Stash examples require the same layout and slot. Inventory examples can move. Only new, readable single-slot scans have signatures. **Learned items → Forget** stops future matching without reversing saved corrections. A manually edited snapshot has its own item list.
+
+## Snapshots
+
+Open **Stash → Snapshots** or **Sessions → View snapshots**. Select a timestamp and value on the left to inspect that snapshot's items. **Map loot** is the default and hides repeats and deposits. **All inventory scans** includes them. **Changes only** shows quantity changes in either direction. **Latest** selects the newest matching row.
+
+Opening the stash triggers the scan. Entering the hideout alone does not. The first reading counts recognized inventory once. Each later reading compares each slot against the preceding inventory scan. A stack growing from 7 to 10 adds 3. Keeping it, shrinking it or depositing it adds nothing. Stash balances stay out of loot totals.
+
+**After dump** records the remaining inventory once the grid settles after a removal. Closing the stash or switching windows sooner uses the last visible grid if the change was sampled. Closing too quickly can miss the final move. Moving items between slots can make them look new. Manual items without saved positions count in full. Partial estimates omit unresolved stacks and unpriced items.
+
+Repeat readings in a visit share one snapshot. Returning to the same map after unloading can add more loot to that snapshot. Check **All inventory scans** for individual readings and unlinked hideout visits. Where a map is identified, duration uses active map time. Otherwise the summary uses the preceding scan. **Breakdown** groups values by item category. **Percentage** divides each signed category total by the sum of absolute category totals. Use **…** on the toolbar to toggle the cumulative loot graph.
+
+Use **Filters → Change** to show gains or costs. Choose **Add item** or the row actions to edit the snapshot. Positive quantities add revenue and negative quantities add costs. **Export to strategy** opens a **Farming** draft. Review the items, duration and costs before saving.
+
+The **…** beside a snapshot lets you pin, rename, merge into the previous loot snapshot or delete the entry. These changes leave the original scans and future slot comparisons intact.
+
+An Uncut Skill Gem with a confirmed XX counts as one level 20 gem. The tracker values it at 66 Chaos Orbs using the active Chaos rate. If the rate is missing, the gem stays unpriced in div. A manual div price for this gem takes priority. Lower-level gems remain outside the valuation.
+
+## Wealth sessions
+
+1. Before playing, scan your inventory and cycle through all supported stash tabs you want to measure. Check your counts and prices in **My scans**. Finish moving items before taking these readings.
+2. In **Sessions**, start a wealth session and optionally name it. The app records the most recent usable readings of your inventory and all tracked stash layouts with item counts. Stash display filters do not limit this starting set. The starting readings survive an app restart.
+3. When you finish playing, reopen the stash with Auto-scan enabled and cycle through those same tabs. You need at least one new scan. If some panels still have their opening readings, rescan them or explicitly confirm a partial comparison.
+4. Check the change and finish the session to save it. A tab first scanned after the start has no opening balance and stays outside the calculation. Missing rates, uncertain counts or incomplete coverage can make the result partial. Cancel if you want to discard the active comparison.
+
+The app totals each item across the tracked inventory and stash before comparing quantities. For example, 10 Divine Orbs in Currency plus 2 in inventory changing to 12 in Currency and none in inventory gives a change of zero. Spending reduces wealth. Purchases, sales and transfers to untracked locations can also affect the change. Atlas Ledger values both balances with the same rates at the time you finish. Later rate changes leave saved results intact.
+
+## Prices and single-panel farming
+
+When local rates are available, **Stash → … → Use saved prices** toggles the dated estimate. There is no background price refresh. Enter overrides in Divine Orbs per item. For example, 50 units per div means 0.02 div each. Clear an override to restore its saved rate. Unit prices also apply to test scans. Unpriced or unconfirmed items stay out of the subtotal.
+
+In **Farming**, choose one panel and take the first reading before the run. Start the timer or enter the duration in minutes. Take the second reading before moving your loot elsewhere. You can use two files directly or choose earlier readings from the dropdowns. **Use last two scans** selects the last two imported readings for this panel in import order. It does not infer a map boundary. Check the times shown in the dropdowns.
+
+Review uncertain stacks, verify the number of runs, enter total costs in div, uncheck transfers and save. Resolve uncertain entries or confirm a partial estimate. A missed starting balance can inflate a gain. Test scans cannot be saved as income. **Sessions → Farming runs** lists saved comparisons separately from wealth sessions and can export filtered history as JSONL.
+
+### Try the mixed loot example
+
+When the optional test data is installed, open **Farming** and select **Rearranged**. The first two readings have the same recognized quantities. A movement label such as R5 C1 → R4 C8 shows the row and column of a stack before and after the move. Choose **Inventory cleared** for the last two readings. **Empty → loot** uses the last screenshot as a hypothetical empty starting balance for the first one. This illustrates inventory value only. The screenshots do not establish which items were picked up during a map.
+
+Choose **Hidden Grotto**, **Fortress**, **Mire** or **Inventory crop** in Stash for separate holdings examples, or select an example in Farming for a hypothetical comparison with the empty inventory. The examples start with Scrolls of Wisdom and Omens of Amelioration unchecked because they appear across the images. Change the **Count as loot** boxes to test your assumptions. This setting only applies to those example buttons. For actual farming, use a real before scan and enter your costs.
+
+Mire and Inventory crop each include a Lavish Wombgift. The number in the lower corner indicates level. The reader counts a single gift per occupied cell. A manual rate applies across levels of that type, so check the price before saving. Unknown rates remain blank. The Currency stash is separate from the inventory comparison.
+
+The inventory reader uses an extra colour check on Delirium liquids. It keeps an uncertain bottle's visible count for review and leaves its identity and price blank. It groups multi-cell equipment and separates recognized gear, waystones, tablets and skill gem artwork under **excluded from pricing**. The exclusions cover known appearances. New artwork can still need review. Add a stack in the editor to account for a missed item.
+
+- The reader totals stacks by item identity before taking the difference. Moving or splitting a stack within a panel gives no gain.
+- Revenue sums positive, included gains with prices. A decrease is visible in the comparison. Charge costs manually, including consumed tablets and waystones, once.
+- Net profit equals revenue less session costs. Div per hour equals net times 60 divided by minutes. The history average uses total net divided by total hours.
+- Transfers between panels and purchases can look like income. Exclude these or adjust the comparison before saving. A partial result indicates missing rates. Saved records keep the exact rates used.
+
+## Data on this computer
+
+| File | Purpose |
+| --- | --- |
+| `local/scans.json` | Main scan history and corrections. Keeps the latest 100 events, the latest 100 inventory readings with their preceding slot counts and the latest usable reading for each older layout |
+| `local/auto_scan.json` | Your Auto-scan preference after changing it in the app or tray menu |
+| `local/tracking.json`, `local/learning.json` | Saved idle threshold and exclusions, and icon signatures you explicitly taught |
+| `local/map_history.json`, `local/idle.json` | Area timings and observed pause intervals |
+| `local/inventory_history.json` | Compact item and position records as older inventories rotate out of scans.json. Excludes icon signatures and stash contents |
+| `local/inventory.json` | Latest inventory reading, including scan ID, time and stacks |
+| `local/stash/<kind>.json` | Latest usable snapshot per layout. Filenames use currency, delirium, ritual, runes, essence, standard, quad or tablets. A layout-only reading may have no item list |
+| `local/tabs.json`, `local/tab_colors.json` | Local labels and colors from Edit synced tabs |
+| `local/snapshots.json` | Pinned, named, edited and merged snapshots, plus deletion markers. Saved snapshots can outlast the rolling scan history |
+| `local/sync.json` | Supported layouts selected for the last sync |
+| `local/active_session.json` | Opening balances for the active wealth session. Cleared when you finish or cancel |
+| `local/sessions/<id>.json` | One file per finished wealth session containing both balances and the item changes |
+| `local/farming.jsonl` | One UTF-8 JSON object per saved single-panel farming run. Created on first save |
+| `local/prices.json`, `local/preferences.json` | Unit price overrides and saved-price preference |
+| `local/market.json` | Optional private rate snapshot with provider, timestamp, source links and rates by catalogue ID |
+| `local/calibration.json` | Optional test results. Kept apart from personal scans |
+| `local/loot_test.json` | Optional three mixed inventory readings used only in the Farming previews |
+| `local/grotto_test.json`, `local/fortress_test.json`, `local/mire_test.json`, `local/crop_test.json` | Optional examples for Stash and Farming |
+
+The inventory and stash files mirror the latest readings. Back up the entire `local` folder after selecting **Exit Atlas Ledger**.
+
+The app stores structured readings. It does not save screenshot files, chat messages or copied file paths in the ledger. While the app runs, the Windows reader checks F8 and the active window. In a verified, focused hideout, Auto-scan listens for tab changes and checks the stash title up to four times per second. It watches the inventory grid only while the stash is visible. The scanner releases temporary images after use. Crops of imported files can remain in browser memory until the page closes. The app does not read game memory, issue keystrokes or poll the clipboard. Keep the local data folder private.
+
+## Development
+
+The prepared workspace already includes a Python 3.12 environment and the data cache. For a fresh checkout with Python 3.12 on Windows run the following in PowerShell from this folder.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe setup_data.py
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests
+.\.venv\Scripts\python.exe -B app.py
+```
+
+Setup downloads the pinned TrueDiv source archive and checks recognition data against `templates.sha256.json` and `supplemental-templates.json`. Run setup again if an older installation lacks the Ancient Liquid, Wombgift or Essence templates. To use a local archive, pass its path to `setup_data.py`. Add `--forgemarks` to the setup command to fetch missing Forgemark and Bloodvial icons from the game CDN and verify them against `forgemark-templates.json`. The app itself works offline.
+
+A clean checkout has no saved market rates or user scans. For separate calibration runs use `app.py --data-dir local/calibration-run --calibrate before.png after.png`. This replaces the calibration file in the specified folder.
+
+## Portable Windows build
+
+The Windows folder includes Python, recognition templates and the dashboard. Move the entire folder together. Keep it in a writable location. Your scans, rates and sessions are stored in `local` beside the executable. Close the app before copying or backing up this folder.
+
+To build a new folder from a prepared source installation on 64-bit Windows, run these commands from the project directory.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
+.\.venv\Scripts\python.exe build_windows.py
+```
+
+The default destination is `dist\Atlas Ledger`. Use `--out` with another parent directory for a fresh build. The builder leaves existing folders untouched. For a personal preview, `--examples` includes optional calibration readings, loot examples, tab labels and a dated market snapshot. It skips personal scan history, manual prices, active balances and saved sessions.
+
+## License
+
+Atlas Ledger code is distributed under [GPL-3.0-or-later](LICENSE), with the [TrueDiv section 7 OpenCV exception](LICENSE-EXCEPTION) extended to this version. The adapted recognition code comes from [TrueDiv](https://github.com/NatanB4/truediv/tree/14c9541ee6a0291dd43a368b8eb852f5bd30670a) by NatanB4 and contributors. See [the dated change and attribution notes](vendor/README.md).
+
+The game belongs to Grinding Gear Games. This project is independent. The code license does not grant rights to redistribute game art or external data. Exclude `data/`, `local/`, personal screenshots and the virtual environment from any source release. Review third-party terms before packaging binaries or datasets.
