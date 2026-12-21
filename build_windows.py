@@ -16,7 +16,7 @@ BUILD = ROOT / "build" / "portable"
 NAME = "Atlas Ledger"
 EXAMPLES = ("calibration", "loot_test", "grotto_test", "fortress_test",
             "mire_test", "crop_test", "market", "tabs")
-GUIDE = """Atlas Ledger 0.19   |   Windows
+GUIDE = """Atlas Ledger 0.20   |   Windows
 
 Open and exit
 
@@ -156,11 +156,20 @@ from map loot by default. Active time excludes hideout time and pauses after
 the Windows idle threshold. Without a readable log, timing is estimated.
 Auto-scan controls inventory reads. Exit stops both scanning and map timing.
 
-Review matches shows uncertain slots, icon similarity and counts to check.
-Save corrects one slot. Teach also remembers the icon from a new scan.
-Quantities are read again. Use Learned items > Forget to stop matching it.
-Icon signatures, settings, map and older inventory history are saved locally
-as text. No game screenshots or chat are stored.
+Review matches
+
+Compare the original slot and its stack digits with the suggested icon and
+quantity. New inventory scans, inventory imports and F8 stash scans include
+small previews. Scans from earlier versions have no previews. Clear Flagged
+only to inspect other matches. Save corrects one slot. Teach also remembers
+the icon for future scans. The scanner reads the quantity every time.
+Use Learned items > Forget to stop matching an example.
+
+Atlas Ledger keeps previews up to 64 × 64 pixels in local/review-images.
+Click a preview to enlarge it. Atlas Ledger never saves full screenshots.
+Previews expire as readings leave the scan history or the 16 MiB cache
+fills. To clear previews, exit Atlas Ledger and delete local/review-images.
+Prices, learned signatures and sessions stay intact.
 
 Measure a wealth session
 

@@ -28,6 +28,7 @@ from .ignore import mark_ignored
 from .liquids import verify_liquids
 from .essence_colour import verify_essences
 from .conquerors import verify_conquerors
+from . import review_images
 
 
 MAX_IMAGE_BYTES = 32 * 1024 * 1024
@@ -329,7 +330,7 @@ class Reader:
             for item in sorted(self._catalog.items(), key=lambda item: (item.name.casefold(), item.id))
         ]
 
-    def read(self, image_bytes: bytes | Image.Image, *, learning=None) -> dict:
+    def read(self, image_bytes: bytes | Image.Image, *, learning=None, previews=None) -> dict:
         start = perf_counter()
         with self._lock:
             width, height, rect, bgr = _decode(image_bytes)
@@ -343,16 +344,21 @@ class Reader:
             items = group_gear(bgr, items)
             mark_ignored(bgr, items)
             verify_conquerors(self, bgr, items)
-            if learning:
+            if learning or previews is not None:
                 h, w = bgr.shape[:2]
 
                 def crop(item):
                     r, c = item["row"], item["col"]
-                    return bgr[round(r*h/5):round((r+1)*h/5), round(c*w/12):round((c+1)*w/12)]
+                    bottom = r + item.get("span_rows", 1)
+                    right = c + item.get("span_cols", 1)
+                    return bgr[round(r*h/5):round(bottom*h/5), round(c*w/12):round(right*w/12)]
 
-                learning.annotate("inventory", items, crop, self._reader)
-                # Learning can resolve the icon but cannot supply a missing level.
-                _verify_gems(self, bgr, [i for i in items if i.get("learned") and i["id"] in GEM_IDS])
+                if previews is not None:
+                    review_images.collect(previews, items, crop)
+                if learning:
+                    learning.annotate("inventory", items, crop, self._reader)
+                    # Learning can resolve the icon but cannot supply a missing level.
+                    _verify_gems(self, bgr, [i for i in items if i.get("learned") and i["id"] in GEM_IDS])
             for item in items:
                 if item["id"] in SHARED_IDS:
                     item.update(id=None, name="Unknown", quantity=None, pending=True,

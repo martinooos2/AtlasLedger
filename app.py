@@ -18,6 +18,7 @@ from atlas.ledger import Ledger, preview
 from atlas.reader import GEM_IDS, MAX_IMAGE_BYTES
 from atlas.conquerors import CONQUEROR_IDS
 from atlas.scans import LocalData, Scanner
+from atlas import review_images
 from atlas.snapshots import Snapshots
 from atlas.socket_prices import (ABYSS_ITEMS, market_data, refresh as refresh_sockets, refresh_abyss,
                                  refresh_drops, refresh_expedition, refresh_fragments)
@@ -145,6 +146,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(icon.read_bytes(), mime="image/webp" if icon.suffix == ".webp" else "image/png")
         if path == "/api/capture":
             return self.send(self.server.capture.status())
+        if path.startswith("/api/review-images/"):
+            scan_id, _, kind = path.removeprefix("/api/review-images/").partition("/")
+            return self.send(review_images.load(self.server.data, scan_id, kind))
         if path == "/api/closing" and self.server.exit_desktop:
             return self.send({"closing": self.server.closing.wait(20)})
         if path in ("/api/boot", "/api/scans", "/api/wealth", "/api/snapshots",

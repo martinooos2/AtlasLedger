@@ -53,6 +53,55 @@ const {openTracking,openReview,checkMatch,reviewBadge}=(()=>{
     };
   }
 
+  // Keep images out of routine scan responses. Only the chosen reading owns
+  // object URLs, and only visible rows need to decode their slot images.
+  function reviewImages(rows){
+    const dialog=$('#dialog'), guide=$('#reviewGuide');
+    let active;
+    function release(){
+      if(active) for(const url of active.urls.values()) URL.revokeObjectURL(url);
+      active=null;
+    }
+    dialog.addEventListener('close',release,{once:true});
+    return async function display(entry){
+      if(active?.entry!==entry){
+        release();
+        const request=active={entry,urls:new Map()};
+        const {s,p}=entry;
+        guide.textContent='Scores measure icon similarity.';
+        const images=await api('review-images/'+encodeURIComponent(s.id)+'/'+encodeURIComponent(p.kind)).catch(()=>({}));
+        if(request!==active||!dialog.open||!rows.isConnected)return;
+        request.images=images;
+        guide.textContent=(Object.keys(images).length?
+          'Click a slot on the left to enlarge it. Compare it with the catalogue icon beside the name.':
+          'No original slot images are available for this reading. Icons beside names come from the catalogue.')+
+          ' Scores measure icon similarity.';
+      }
+      if(!active.images)return;
+      // Fill the current rows in place so a late response never resets an edit.
+      for(const button of rows.querySelectorAll('.reviewThumb')){
+        const key=button.dataset.slot, encoded=active.images[key];
+        if(!encoded)continue;
+        if(!active.urls.has(key)){
+          try{
+            const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+            active.urls.set(key,URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'})));
+          }catch{continue;}
+        }
+        const image=new Image();
+        image.alt='Original slot '+button.dataset.location;
+        image.onload=()=>{
+          button.replaceChildren(image);
+          button.disabled=false;
+          button.title='Click to enlarge the original slot';
+          button.removeAttribute('aria-label');
+          button.setAttribute('aria-expanded','false');
+        };
+        image.src=active.urls.get(key);
+      }
+    };
+  }
+
   async function openReview(ids=null){
     let learned,scans;
     try{[learned,scans]=await Promise.all([api('learning'),api('scans')]);}
@@ -72,7 +121,7 @@ const {openTracking,openReview,checkMatch,reviewBadge}=(()=>{
     modal('Review matches','<div id="matchDialog">'+
       '<div class="line spread"><div class="segment"><button id="viewReadings" aria-pressed="true">Scans</button>'+
       '<button id="viewLearned" aria-pressed="false">Learned items</button></div><span class="muted" id="lessonCount"></span></div>'+
-      '<div id="matchScans"><p>Scores measure icon similarity. Check flagged items and unreadable counts. Teach remembers the icon and reads the quantity again on future scans.</p>'+
+      '<div id="matchScans"><p id="reviewGuide"></p>'+
       '<div class="line"><select id="reviewPanel" aria-label="Choose reading"></select>'+
       '<label><input type="checkbox" id="flaggedOnly"> Flagged only</label></div>'+
       '<div id="reviewRows"></div><small id="reviewInfo"></small></div><div id="learnedRows" hidden></div>'+
@@ -85,7 +134,15 @@ const {openTracking,openReview,checkMatch,reviewBadge}=(()=>{
     picker.disabled=!panels.length;
     picker.selectedIndex=first;
     flag.checked=!!panels[first]&&count(panels[first].p)>0;
-    const rows=$('#reviewRows');
+    const rows=$('#reviewRows'), displayImages=reviewImages(rows);
+    rows.onclick=e=>{
+      const button=e.target.closest('.reviewThumb');
+      if(!button)return;
+      const expand=button.getAttribute('aria-expanded')!=='true';
+      button.setAttribute('aria-expanded',String(expand));
+      button.title=expand?'Click to shrink the original slot':'Click to enlarge the original slot';
+      if(expand)button.scrollIntoView({block:'nearest'});
+    };
     function show(){
       const entry=panels[picker.selectedIndex];
       error.textContent='';
@@ -97,14 +154,18 @@ const {openTracking,openReview,checkMatch,reviewBadge}=(()=>{
         const text=i.confirmed?'Confirmed':i.count_uncertain?'Check count':i.review_reason||(!valid(i)?(i.id?'Check count':'Check item'):
           checkMatch(i)?'Low similarity':i.learned?'Learned':'Matched');
         const teach=i.fingerprint&&!i.ignored;
-        return '<form class="reviewRow" data-index="'+index+'"><div class="reviewLabel"><b>'+location(i)+'</b>'+
-          '<span class="'+(checkMatch(i)?'warn':'muted')+'">'+esc(text)+(i.confirmed?'':' · '+score)+'</span></div>'+
-          '<div class="reviewInput">'+(catalog.has(i.id)?'<img alt="" src="/icon/'+encodeURIComponent(i.id)+'">':'<span>?</span>')+
+        return '<form class="reviewRow" data-index="'+index+'"><div class="reviewSlot">'+
+          '<button type="button" class="reviewThumb" disabled data-slot="'+esc(i.row+':'+i.col)+'" data-location="'+esc(location(i))+'" '+
+          'aria-label="Original slot unavailable" title="Original slot unavailable">—</button>'+
+          '<div class="reviewLabel"><b>'+esc(location(i))+'</b>'+
+          '<span class="'+(checkMatch(i)?'warn':'muted')+'">'+esc(text)+(i.confirmed?'':' · '+score)+'</span></div></div>'+
+          '<div class="reviewInput">'+(catalog.has(i.id)?'<img alt="Catalogue match" title="Catalogue match" src="/icon/'+encodeURIComponent(i.id)+'">':'<span>?</span>')+
           '<input class="correctName" required list="catalog" aria-label="Item name" maxlength="160" placeholder="Item name" value="'+esc(i.id?i.name:'')+'"></div>'+
           '<input type="number" class="correctQty" min="1" step="1" required aria-label="Quantity" placeholder="Qty" value="'+(i.quantity??'')+'">'+
           '<button value="correct" title="Correct this scan only">Save</button>'+
           '<button value="teach" class="primary" '+(teach?'title="Save and teach future scans"':'disabled title="Teach from a new scan of a single item"')+'>Teach</button></form>';
       }).join('')||'<p>No flagged slots in this reading.</p>';
+      displayImages(entry);
       $('#reviewInfo').textContent=p.items.some(i=>i.fingerprint)?
         'Save corrects this reading only. Teach also saves a local icon signature. Stash matches must be in the same slot.':
         'This reading has no icon signatures. You can save corrections now or teach from a new scan.';
@@ -131,7 +192,7 @@ const {openTracking,openReview,checkMatch,reviewBadge}=(()=>{
       const i=p.items[Number(f.dataset.index)], action=e.submitter?.value||'correct';
       const correction={action,scan_id:s.id,kind:p.kind,row:i.row,col:i.col,
         quantity:f.querySelector('.correctQty').valueAsNumber,name:f.querySelector('.correctName').value};
-      f.querySelectorAll('button').forEach(b=>b.disabled=true);
+      f.querySelectorAll('button[value]').forEach(b=>b.disabled=true);
       try{
         const result=await api('learning',correction);
         entry.p=p.kind==='inventory'?result.inventory:result.tab;

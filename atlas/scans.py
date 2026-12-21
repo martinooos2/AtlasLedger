@@ -1,4 +1,4 @@
-"""Read the visible panels. Persist only structured readings, never image bytes."""
+"""Read visible panels. Keep optional slot previews separate from structured readings."""
 from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,6 +19,7 @@ from .currency import read_currency
 from .gems import read_gems
 from .delirium import read_delirium
 from .special import read_special
+from . import review_images
 
 
 _STASH_KINDS = frozenset(TAB_ORDER)
@@ -52,13 +53,21 @@ def _write_json(dest, value):
         raise
 
 
+class _Capture(dict):
+    """Keep transient slot images out of JSON responses, mirrors and history."""
+    def __init__(self, started, previews, **panels):
+        super().__init__(id=str(uuid4()), when=datetime.now(timezone.utc).isoformat(),
+                         elapsed_ms=round((perf_counter()-started)*1000, 2), **panels)
+        self.review_images = previews
+
+
 class Scanner:
     def __init__(self, root: Path):
         self.reader = Reader(root)
         self.learning = None
         self.lock = RLock()
 
-    def _read_tab_items(self, raw, tab):
+    def _read_tab_items(self, raw, tab, previews=None):
         kind = tab["kind"]
         if kind == "currency":
             tab.update(read_currency(self.reader, raw))
@@ -74,14 +83,17 @@ class Scanner:
             tab.update(read_delirium(self.reader, raw))
         elif kind in {"ritual", "essence"}:
             tab.update(read_special(self.reader, raw, kind))
-        if self.learning and tab.get("items"):
+        if (self.learning or previews is not None) and tab.get("items"):
             with open_frame(raw) as image:
                 def crop(item):
                     rect = item["rect"]
                     x, y = rect["left"], rect["top"]
                     return _bgr(image.crop((x, y, x + rect["width"], y + rect["height"])))
 
-                self.learning.annotate(kind, tab["items"], crop, getattr(self.reader, "_reader", None))
+                if previews is not None:
+                    review_images.collect(previews, tab["items"], crop)
+                if self.learning:
+                    self.learning.annotate(kind, tab["items"], crop, getattr(self.reader, "_reader", None))
 
     def scan_stash(self, raw: bytes | Image.Image):
         """Read only the stash, even if a full frame contains inventory pixels."""
@@ -90,12 +102,12 @@ class Scanner:
             tab = scan_tab(raw)
             if not tab or tab.get("kind") not in _STASH_KINDS:
                 raise ValueError("Open a supported stash tab and move the cursor off the items.")
-            self._read_tab_items(raw, tab)
-            return dict(id=str(uuid4()), when=datetime.now(timezone.utc).isoformat(),
-                        tab=tab, elapsed_ms=round((perf_counter()-started)*1000, 2))
+            previews = {}
+            self._read_tab_items(raw, tab, previews)
+            return _Capture(started, previews, tab=tab)
 
-    def _inventory(self, raw):
-        inv = self.reader.read(raw, learning=self.learning)
+    def _inventory(self, raw, previews=None):
+        inv = self.reader.read(raw, learning=self.learning, previews=previews)
         inv.update(kind="inventory", name="Inventory", detail="Character inventory")
         return inv
 
@@ -103,9 +115,9 @@ class Scanner:
         """Record inventory without detecting or reading any visible stash tab."""
         with self.lock:
             started = perf_counter()
-            inv = self._inventory(raw)
-            return dict(id=str(uuid4()), when=datetime.now(timezone.utc).isoformat(),
-                        inventory=inv, tab=None, elapsed_ms=round((perf_counter()-started)*1000, 2))
+            previews = {}
+            inv = self._inventory(raw, previews)
+            return _Capture(started, previews, inventory=inv, tab=None)
 
     def scan(self, raw: bytes | Image.Image, source=None):
         """Read a chosen Farming panel or prepare an offline calibration example."""
@@ -211,8 +223,10 @@ class LocalData:
                     for i in prior["inventory"]["items"]
                     if i.get("id") and not i.get("pending") and i.get("quantity") is not None
                 ]
-            self.put("scans", [scan for i, scan in enumerate(scans)
-                               if i >= len(scans) - 100 or i in pinned])
+            retained = [scan for i, scan in enumerate(scans) if i >= len(scans) - 100 or i in pinned]
+            self.put("scans", retained)
+            with suppress(OSError):
+                review_images.store(self, capture, retained)
             self._mirror(capture, "inventory")
             # Backfill missing files after an upgrade on the next real scan.
             for kind, index in latest.items():

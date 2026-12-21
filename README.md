@@ -4,7 +4,9 @@ Atlas Ledger is a local Path of Exile 2 stash and farming tracker for Windows. I
 
 [Build from source](#development) · [Package the Windows app](#portable-windows-build) · [Source layout](#source-layout) · [License](#license)
 
-Version 0.19 separates automatic inventory scans from manual stash updates. Use **F8** to refresh a stash tab and **Save & end session** to close a wealth session, even with incomplete readings. The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
+Version 0.20 adds small pictures of the original item slots to **Review matches**. Compare the artwork and stack count with the scanner’s suggestion before saving a correction. Auto-scan tracks inventory only. Press **F8** to refresh a stash tab.
+
+The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
 
 ## Start here
 
@@ -79,7 +81,9 @@ Active time covers map areas only. It excludes time in the hideout and side area
 
 ## Review matches
 
-Open **Stash → Review matches** or select the review link in a snapshot. Pick the reading and check the row and column against your game inventory. The percentage is icon similarity. Flagged only includes unresolved slots, low similarity and uncertain counters. Unresolved slots have no value until identified. A warning on an otherwise readable count means you should verify the estimate.
+Open **Stash → Review matches** or select the review link in a snapshot. Click the original slot on the left to enlarge it. Compare its artwork and stack digits with the suggested catalog icon and quantity. These previews are available for new inventory scans, inventory screenshot imports and **F8** stash scans. For scans made before 0.20 or previews that have expired, use the row and column to locate the slot in game.
+
+The percentage is icon similarity. **Flagged only** shows unresolved slots, low similarity and uncertain counts. Clear it to check a match that looks wrong even though it scored highly. Unresolved slots have no value until identified.
 
 Enter the item and quantity. **Save** corrects this slot. **Teach** also saves a compact visual signature locally so later matches can reuse the name. The count is read again every time. An unknown quantity still needs review. Stash examples require the same layout and slot. Inventory examples can move. Only new, readable single-slot scans have signatures. **Learned items → Forget** stops future matching without reversing saved corrections. A manually edited snapshot has its own item list.
 
@@ -181,6 +185,7 @@ The inventory reader uses an extra colour check on Delirium liquids. It keeps an
 | File | Purpose |
 | --- | --- |
 | `local/scans.json` | Main scan history and corrections. Keeps the latest 100 events, the latest 100 inventory readings with their preceding slot counts and the latest usable reading for each older layout |
+| `local/review-images/` | Private cache of slot previews up to 64 × 64 pixels. Previews expire when the scan leaves the history or the cache reaches 16 MiB |
 | `local/auto_scan.json` | Your Auto-scan preference after changing it in the app or tray menu |
 | `local/tracking.json`, `local/learning.json` | Saved idle threshold and exclusions, and icon signatures you explicitly taught |
 | `local/map_history.json`, `local/idle.json` | Area timings and observed pause intervals |
@@ -206,7 +211,9 @@ The inventory reader uses an extra colour check on Delirium liquids. It keeps an
 
 The inventory and stash files mirror the latest readings. Back up the entire `local` folder after selecting **Exit Atlas Ledger**.
 
-The app stores structured readings. It does not save screenshot files, chat messages or copied file paths in the ledger. While the app runs, the Windows reader checks F8 and the active window. In a verified, focused hideout, Auto-scan checks the stash title up to four times per second. It watches the inventory grid only while the stash is visible. The scanner releases temporary images after use. Crops of imported files can remain in browser memory until the page closes. The app does not read game memory, issue keystrokes or poll the clipboard. Keep the local data folder private.
+The app stores readings and small slot previews locally. It never saves full screenshots. To clear previews, exit Atlas Ledger and delete `local/review-images/`. Your prices, learned signatures, corrections and session history stay intact. Keep the local data folder private.
+
+While the app runs, the Windows reader checks F8 and the active window. In a verified, focused hideout, Auto-scan checks the stash title up to four times per second. It watches the inventory grid only while the stash is visible. The scanner releases temporary images after use. Crops of imported files can remain in browser memory until the page closes. The app does not read game memory, issue keystrokes or poll the clipboard.
 
 ## Source layout
 
