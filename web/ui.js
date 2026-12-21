@@ -47,6 +47,7 @@ function marketLabel() {
     return name+' · poe.ninja · '+stamp(db.market[k].as_of);
   });
   const drops=db.market.drops;
+  if(db.market.bundled_as_of)tabs.push('Bundled fallback · '+stamp(db.market.bundled_as_of));
   if(drops)tabs.push('GEM + Conquerors · poe.ninja · '+stamp(drops.as_of));
   if(drops?.mark)tabs.push('Mark of Silas · PoE2Economy · '+stamp(drops.mark.as_of));
   const jewel=sockets?.heart&&'Heart of the Well est. '+num(sockets.heart.chaos,2)+'c · '+stamp(sockets.heart.as_of);

@@ -136,8 +136,9 @@ class Scanner:
 
 
 class LocalData:
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, *, price_defaults=None):
         self.folder = folder
+        self.price_defaults = price_defaults
         self.lock = RLock()
 
     def read(self, name, default):

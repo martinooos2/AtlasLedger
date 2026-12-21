@@ -46,6 +46,19 @@ class ReviewEndpointTests(unittest.TestCase):
                 self.assertEqual(response.getheader("Cache-Control"), "no-store")
                 return json.load(response)
 
+    def test_boot_prices_with_isolated_data_dir_and_managed_profile(self):
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            isolated = home / "volume"
+            with serving(isolated) as server:
+                first = self.request(server, "boot")
+                self.assertIsNone(first["profiles"])
+                self.assertEqual(first["market"]["essence"]["count"], 82)
+                self.assertFalse((isolated / "market.json").exists())
+            profiles = Profiles(home / "user", home / "app", search_roots=[])
+            with serving(profiles.root, profiles) as server:
+                self.assertEqual(self.request(server, "boot")["market"], first["market"])
+
     def test_import_private_slot_crop_survives_correction_teaching_and_restart(self):
         tmp = TemporaryDirectory(dir=ROOT / "tests")
         self.addCleanup(tmp.cleanup)

@@ -10,13 +10,15 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 from PIL import Image, ImageDraw
 
+from atlas.price_pack import PRICE_DIR, PUBLIC_PRICES
+
 
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build" / "portable"
 NAME = "Atlas Ledger"
 EXAMPLES = ("calibration", "loot_test", "grotto_test", "fortress_test",
             "mire_test", "crop_test", "market", "tabs")
-GUIDE = """Atlas Ledger 0.22.1   |   Windows
+GUIDE = """Atlas Ledger 0.22.2   |   Windows
 
 Open and exit
 
@@ -95,6 +97,8 @@ alloys, crests, Fluxes, Sagas, Triskelions and the logbook slot. Use Stash
 > … > Refresh Expedition prices to check league prices. You can price
 unquoted Sagas manually.
 
+The app includes dated public prices for Conquerors of Wraeclast.
+Your saved quotes and manual prices take priority over these estimates.
 Use Stash > … > Refresh Essence prices for updated poe.ninja values.
 Turn on Use saved prices to apply them to existing readings. If Quantity
 says Review, confirm the count before the stack contributes to wealth.
@@ -267,8 +271,15 @@ def notices(folder):
             archive.write(path, path.relative_to(ROOT))
 
 
+def price_files():
+    # Allowlist these individually. Never include a player's whole price folder.
+    for name in PUBLIC_PRICES:
+        yield PRICE_DIR / (name + ".json")
+
+
 def source_files():
     """Keep local settings, arbitrary root scripts and cached assets out of the source ZIP."""
+    yield from price_files()
     for name in (".gitignore", "app.py", "build_windows.py", "setup_data.py",
                  "Start Atlas Ledger.cmd", "README.md", "requirements.txt", "requirements-build.txt",
                  "LICENSE", "LICENSE-EXCEPTION", "templates.sha256.json", "supplemental-templates.json",
@@ -312,6 +323,8 @@ def main():
     for asset in assets:
         target = asset if (ROOT / asset).is_dir() else "."
         command.extend(["--add-data", f"{ROOT / asset}{os.pathsep}{target}"])
+    for path in price_files():
+        command.extend(["--add-data", f"{path}{os.pathsep}{path.parent.relative_to(ROOT)}"])
     env = dict(os.environ, PYINSTALLER_CONFIG_DIR=str(BUILD / "config"))
     subprocess.run([*command, str(ROOT / "app.py")], cwd=ROOT, env=env, check=True)
     local = dest / "local"

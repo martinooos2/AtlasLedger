@@ -14,14 +14,13 @@ from uuid import uuid4
 from .ledger import Ledger
 from .library import migrate_learning
 from .panels import TAB_ORDER
+from .price_pack import PUBLIC_PRICES
 from .scans import LocalData
 from .socket_prices import market_data
 
 
 _ATLAS = re.compile(r"atlas[ _-]*ledger", re.I)
 _UUID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
-_PUBLIC = ("market", "socket_prices", "abyss_prices", "fragment_prices",
-           "expedition_prices", "drop_prices", "essence_prices")
 _PERSONAL = {
     "scans": list, "auto_scan": bool, "tracking": dict, "learning": list,
     "map_history": dict, "idle": list, "inventory_history": dict, "inventory": dict,
@@ -237,7 +236,7 @@ class Profiles:
         if legacy:
             sources.append(legacy)
         data = LocalData(folder)
-        for name in _PUBLIC:
+        for name in PUBLIC_PRICES:
             target = folder / (name + ".json")
             if _link(target) or target.exists():
                 continue

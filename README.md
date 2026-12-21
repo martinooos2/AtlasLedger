@@ -4,7 +4,7 @@ Atlas Ledger is a local Path of Exile 2 stash and farming tracker for Windows. I
 
 [Build from source](#development) · [Package the Windows app](#portable-windows-build) · [Source layout](#source-layout) · [License](#license)
 
-Version 0.22.1 fixes F8 scans of Ritual, Essence and Currency outside folders, improves 1080p Currency counts and adds a separate Essence price refresh. Auto-scan tracks inventory only. Press **F8** to refresh a stash tab.
+Version 0.22.2 includes public price snapshots in the source and Windows builds. Source and Docker users can price existing scans without installing a separate price pack. The 1080p and single-row stash fixes from 0.22.1 are included. Auto-scan tracks inventory only. Press **F8** to refresh a stash tab.
 
 The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Your profiles stay on this computer under your Windows account.
 
@@ -276,13 +276,21 @@ For offline asset setup, supply the pinned archive, the 21 icons from the Forgem
 
 Running `app.py` opens the development dashboard in your browser. Use Ctrl+C in the terminal to stop it. Use the packaged EXE for the tray, automatic session timing and Auto-scan enabled by default. The dashboard can still import screenshots in development mode.
 
-The source launcher uses the same Windows profile as the packaged app. Use `python app.py --data-dir local/dev` for an isolated ledger with its own learning library and no migration prompts. A clean checkout contains no price snapshots or player scans. Place `market.json` in the isolated folder before launch if you have a dated market snapshot. You can also click an item price to enter its value in Divine Orbs. Prices do not refresh automatically.
+The source launcher uses the same Windows profile as the packaged app. Use `python app.py --data-dir local/dev` for an isolated ledger with its own learning library and no migration prompts.
 
 For separate calibration runs use `app.py --data-dir local/calibration-run --calibrate before.png after.png`. This replaces the calibration file in the specified folder.
 
+### Prices in source and Docker builds
+
+The seven files in [atlas/price_seeds](atlas/price_seeds) contain public Conquerors of Wraeclast prices from December 20–21, 2026. Atlas Ledger reads them offline to fill missing prices. Your saved quotes and manual prices take priority. Refreshing a price feed writes to your profile and leaves the bundled files alone. There is no automatic price refresh.
+
+If you build your own Docker image, copy the full `atlas/` directory, including `price_seeds/*.json`. Rebuild the image from the updated source and recreate the container with your existing data volume and `--data-dir` setting. Keep the volume separate from the application code. You can mount it empty on first launch. The price pack needs no separate installation.
+
+Enable **Stash → … → Use saved prices** to apply the quotes to existing scans. Quantities marked **Review** still need confirmation. Items without a quote can be priced manually.
+
 ## Portable Windows build
 
-The Windows folder includes Python, recognition templates and the dashboard. Move the entire folder together. The release can supply initial price snapshots in `local/`. Personal data stays in your Windows profile.
+The Windows folder includes Python, recognition templates, the dashboard and the same public prices. Move the entire folder together. Personal data stays in your Windows profile.
 
 To build a new folder from a prepared source installation on 64-bit Windows, run these commands from the project directory.
 

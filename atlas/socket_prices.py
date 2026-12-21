@@ -15,6 +15,7 @@ from .augments import GAZES, SHARED_ART
 from .conquerors import CONQUEROR_IDS, SIGNETS
 from .fragments import BREACH_ROWS, EXPEDITION_ROWS, ROWS as _FRAGMENT_ROWS
 from .mark_price import MARK, fetch_mark
+from .price_pack import with_defaults
 from .reader import GEM_IDS
 from .special import _slots
 
@@ -64,7 +65,7 @@ def _positive(value):
 def _get(group):
     endpoint = JEWELS if group == "UniqueJewels" else ENDPOINT
     url = f"{endpoint}?league={quote(LEAGUE)}&type={group}"
-    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.22.1"})
+    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.22.2"})
     with urlopen(req, timeout=12) as res:
         body = res.read(_LIMIT + 1)
     if len(body) > _LIMIT:
@@ -234,7 +235,7 @@ def market_data(data):
                 market[key] = dict(as_of=cache["as_of"], count=len(rates))
         else:
             market[key] = cache
-    return market
+    return with_defaults(market, data.price_defaults)
 
 
 def refresh_abyss(data, catalog):
@@ -253,10 +254,11 @@ def refresh_essences(data, catalog):
     def parse(sheets, catalog):
         fresh = parse_essences(sheets, catalog)
         old = data.read("essence_prices", {})
+        known = (data.price_defaults or {}).get("rates", {}).keys() & ESSENCE_ITEMS.keys()
         if old.get("league") == LEAGUE:
-            known = old.get("rates", {}).keys() & ESSENCE_ITEMS.keys() & set(catalog)
-            if known - fresh["rates"].keys():
-                raise ValueError("Incomplete Essence price list.")
+            known.update(old.get("rates", {}).keys() & ESSENCE_ITEMS.keys())
+        if (known & set(catalog)) - fresh["rates"].keys():
+            raise ValueError("Incomplete Essence price list.")
         return fresh
     return _refresh_stash(data, catalog, "essence_prices", ESSENCE_GROUPS, parse)
 
@@ -273,6 +275,8 @@ def refresh_drops(data, catalog):
                 old = data.read("drop_prices", {})
                 if old.get("league") == LEAGUE and old.get("mark"):
                     fresh["mark"] = old["mark"]
+                elif mark := (data.price_defaults or {}).get("drops", {}).get("mark"):
+                    fresh["mark"] = mark
                 fresh["mark_unavailable"] = True
         return fresh
     return _refresh_stash(data, catalog, "drop_prices", DROP_GROUPS, parse)

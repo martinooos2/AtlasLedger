@@ -1,0 +1,36 @@
+{
+  "provider": "poe.ninja",
+  "league": "Conquerors of Wraeclast",
+  "rates": {
+    "uncut-skill-gem-20": 3.03,
+    "uncut-spirit-gem-20": 2.52,
+    "bloodvial-of-eldra": 0.2791,
+    "bloodvial-of-komaki": 0.5117,
+    "bloodvial-of-sevira": 0.3142,
+    "auric-gold": 1.43,
+    "bloodvial-of-rithva": 0.04409,
+    "crimson-leather": 0.003381,
+    "eternal-gold": 3.59,
+    "incurable-hide": 0.3049,
+    "scarlet-hide": 0.003697,
+    "undying-hide": 3.79,
+    "crimson-copper": 0.01589,
+    "crimson-iron": 0.003842,
+    "crimson-silver": 0.06104,
+    "raw-bloodstone": 0.1295,
+    "sanguine-iron": 0.6848,
+    "sovereign-iron": 3.73,
+    "vermilion-gold": 0.02131,
+    "seviras-second-signet": 1.99,
+    "seviras-third-signet": 1.87,
+    "seviras-first-signet": 1.6
+  },
+  "chaos_per_divine": 25.24,
+  "as_of": "2026-12-20T21:42:21Z",
+  "mark": {
+    "provider": "PoE2Economy",
+    "as_of": "2026-12-20T21:00:00Z",
+    "volume": 1,
+    "divine": 128.0
+  }
+}

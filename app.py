@@ -26,6 +26,7 @@ from atlas.socket_prices import (ABYSS_ITEMS, market_data, refresh as refresh_so
 from atlas.tracking import Tracking
 from atlas.learning import ItemLearning
 from atlas.library import MAX_LIBRARY_BYTES
+from atlas.price_pack import PRICE_DIR
 from atlas.profiles import Profiles
 from atlas.maplog import MapLog
 from atlas.idle import IdleLog
@@ -73,6 +74,8 @@ class LocalApp(ThreadingHTTPServer):
         self.scanner = scanner
         self.catalog = scanner.reader.catalog()
         self.starter = json.loads((ROOT / "starter-items.json").read_text(encoding="utf-8"))
+        # Also available with --data-dir, where profile migration never runs.
+        self.price_defaults = market_data(LocalData(PRICE_DIR))
         self._open_profile(profiles.folder if profiles else folder)
         self.icons = {item.id: item.icon_path for item in scanner.reader._catalog.items()}
         # The exchange lists Abyss omens under Ritual and the invitation under
@@ -86,7 +89,7 @@ class LocalApp(ThreadingHTTPServer):
         self.url = "http://" + self.host
 
     def _open_profile(self, folder):
-        data = LocalData(folder)
+        data = LocalData(folder, price_defaults=self.price_defaults)
         data.restore_stash()
         library = self.profiles.library if self.profiles else data
         self.learning = ItemLearning(data, library, starter=self.starter)

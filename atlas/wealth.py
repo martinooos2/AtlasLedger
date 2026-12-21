@@ -77,6 +77,8 @@ def _rates(data):
     if market and data.read("preferences", {}).get("market", True):
         rates.update(market["rates"])
         provider = " · ".join(str(market[k]) for k in ("provider", "title", "as_of") if k in market) or "Saved prices"
+        if market.get("bundled_as_of"):
+            provider += " · Bundled fallback " + market["bundled_as_of"]
         if market.get("forgemarks_as_of"):
             provider += " · Forgemarks " + market["forgemarks_as_of"]
         if drops := market.get("drops"):

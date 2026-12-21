@@ -14,6 +14,13 @@ Client.txt
 !supplemental-templates.json
 !forgemark-templates.json
 !starter-items.json
+!atlas/price_seeds/market.json
+!atlas/price_seeds/socket_prices.json
+!atlas/price_seeds/abyss_prices.json
+!atlas/price_seeds/fragment_prices.json
+!atlas/price_seeds/expedition_prices.json
+!atlas/price_seeds/drop_prices.json
+!atlas/price_seeds/essence_prices.json
 
 # Local configuration and Python caches
 .env
