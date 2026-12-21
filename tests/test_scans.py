@@ -86,10 +86,18 @@ class InventoryReviewTests(unittest.TestCase):
         self.assertEqual(self.data.read("inventory", {})["scan_id"], 204)
 
 
-class StashOnlyTests(unittest.TestCase):
+class SinglePanelTests(unittest.TestCase):
     def setUp(self):
         with patch("atlas.scans.Reader"):
             self.scanner = Scanner(Path("."))
+
+    def test_inventory_path_skips_stash_detection_even_on_a_full_screenshot(self):
+        self.scanner.reader.read.return_value = dict(rect=dict(width=840), width=3440, items=[])
+        with patch("atlas.scans.scan_tab", side_effect=AssertionError("unexpected tab read")):
+            result = self.scanner.scan_inventory(b"full screenshot")
+        self.assertEqual(result["inventory"]["kind"], "inventory")
+        self.assertIsNone(result["tab"])
+        self.assertEqual(set(result), {"id", "when", "inventory", "tab", "elapsed_ms"})
 
     def test_black_inventory_area_supports_layout_only_and_rejects_missing_stash(self):
         with Image.new("RGB", (2560, 1440)) as frame:

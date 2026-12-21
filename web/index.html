@@ -32,7 +32,7 @@
     <button id="autoScan" type="button" role="switch" aria-label="Auto-scan" aria-checked="false" aria-describedby="autoState captureHint">
       <span class="switchTrack" aria-hidden="true"></span><span>Auto-scan <span id="autoState">Off</span></span>
     </button>
-    <button type="button" id="sync" title="Set up or refresh your affinity stash tabs">Sync</button>
+    <button type="button" id="sync" title="Choose stash pages to scan with F8">Sync</button>
   </div>
   <select id="dataset" aria-label="Scan set"><option value="live">My scans</option><option value="test">Test scans</option></select>
   <button id="help" class="circle" aria-label="How to use Atlas Ledger">?</button>
@@ -108,9 +108,9 @@
         <div class="popWrap">
           <button id="options" aria-label="More options" aria-expanded="false" data-icon="more"></button>
           <div class="popover" id="morePanel" hidden>
-            <button id="import">＋ Import scans</button>
+            <button id="import" title="Read inventory only from screenshots">＋ Import scans</button>
             <input hidden type="file" id="newfiles" accept="image/png,image/jpeg" multiple>
-            <button id="watch">Watch folder</button>
+            <button id="watch" title="Read inventory only from new or updated screenshots">Watch folder</button>
             <button id="download" type="button">Export selected CSV</button>
             <button id="viewTrend">Show wealth graph</button>
             <button type="button" id="refreshDrops" title="Update level 20 Uncut Skill and Spirit Gems and Conqueror currencies. Prices are cached for ten minutes.">Refresh GEM + Conquerors prices</button>
@@ -119,7 +119,7 @@
             <button type="button" id="refreshAbyss" title="Check poe.ninja prices for Abyss bones, omens and Kulemak’s Invitation. Quotes are cached for ten minutes.">Refresh Abyss prices</button>
             <button type="button" id="refreshSockets" title="Update socketables and the Heart of the Well estimate from poe.ninja">Refresh socket &amp; jewel prices</button>
             <div class="market" hidden></div>
-            <span id="forceHint"><kbd>F8</kbd> Sync stash tab</span>
+            <span id="forceHint"><kbd>F8</kbd> Scan visible stash tab</span>
             <p id="captureHint"></p>
           </div>
         </div>
@@ -176,7 +176,7 @@
 <main id="history" class="page single" hidden>
   <section id="activity" aria-label="Automatic mapping sessions and biggest drops"></section>
   <div class="line heading"><div><h1>Wealth sessions</h1>
-    <p>Compare the combined value of your inventory and stash tabs. Automatic map loot is in Stash → Snapshots.</p></div>
+    <p>Wealth includes inventory and stash tabs scanned with F8. Map loot in Stash → Snapshots uses inventory only.</p></div>
     <button class="primary" id="goSnapshots">View snapshots</button>
   </div>
   <section id="wealthSetup" class="panel" hidden>
@@ -185,7 +185,7 @@
         <button id="wealthStart" class="primary" disabled>Start session</button></div>
     </div>
     <p id="wealthPanels"></p>
-    <p class="hint">Scan each tab before you start. Refresh those same tabs before saving so transfers between them cancel out.</p>
+    <p class="hint">Refresh inventory and press F8 on each stash page before you start and again before you save. Choose <b>Save &amp; end session</b> to finish. Confirm a partial save if readings are missing. With no new scans, only the opening balance and time are saved.</p>
   </section>
   <section id="wealthLive" class="panel" hidden></section>
   <div class="line tabletop"><h2>Saved wealth sessions</h2><span class="muted">Values use the same prices at both ends of each session.</span></div>
@@ -195,7 +195,7 @@
   <div id="histstats" class="panel"></div>
   <div class="scroll"><table id="entries"><thead><tr><th>Strategy</th><th>Saved</th><th>Runs</th><th>Minutes</th><th>Costs</th><th>Net div</th><th>Div / h</th><th></th></tr></thead><tbody></tbody></table></div>
 </main>
-<footer><span>Atlas Ledger &nbsp; / &nbsp; 0.18</span><span id="foot">Local text storage · local/scans.json</span></footer>
+<footer><span>Atlas Ledger &nbsp; / &nbsp; 0.19</span><span id="foot">Local text storage · local/scans.json</span></footer>
 <dialog id="dialog"><div class="spread"><h2 id="dtitle"></h2><button class="circle" id="close" aria-label="Close dialog">×</button></div><div id="body"></div></dialog>
 <datalist id="catalog"></datalist>
 </body></html>

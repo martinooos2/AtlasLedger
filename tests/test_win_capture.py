@@ -143,87 +143,31 @@ class GameWindowTests(unittest.TestCase):
         self.api.GetDC.assert_called_once_with(None)
         self.api.BitBlt.assert_called_once_with(31, 0, 0, 30, 20, 30, -1869, 102, 0x40CC0020)
 
-    def test_navigation_only_checks_arrows_and_left_button(self):
-        for key in (0x25, 0x27):
-            self.api.GetAsyncKeyState.side_effect = lambda vk: -32768 if vk == key else 0
-            self.assertTrue(self.game.nav_down())
-            self.api.IsIconic.return_value = True
-            self.assertFalse(self.game.nav_down())
-            self.api.IsIconic.return_value = False
-            self.assertFalse(self.game.nav_down(), "A held key cannot re-trigger on refocus")
-            self.api.GetAsyncKeyState.side_effect = lambda vk: 0
-            self.assertFalse(self.game.nav_down())
-        self.assertEqual({c.args[0] for c in self.api.GetAsyncKeyState.call_args_list}, {0x25, 0x27, 1})
+    def test_holding_f8_across_focus_changes_requires_a_new_press(self):
+        self.api.GetAsyncKeyState.return_value = -32768
+        self.assertTrue(self.game.f8_down())
+        self.api.IsIconic.return_value = True
+        self.assertFalse(self.game.f8_down())
+        self.api.IsIconic.return_value = False
+        self.assertFalse(self.game.f8_down())
+        self.api.GetAsyncKeyState.return_value = 0
+        self.assertFalse(self.game.f8_down())
+        self.api.GetAsyncKeyState.return_value = -32768
+        self.assertTrue(self.game.f8_down())
+
+    def test_f8_pressed_in_background_cannot_trigger_on_focus(self):
+        self.api.GetAsyncKeyState.return_value = -32768
+        self.api.IsIconic.return_value = True
+        self.assertFalse(self.game.f8_down())
+        self.api.IsIconic.return_value = False
+        self.assertFalse(self.game.f8_down())
+        self.api.GetDC.assert_not_called()
+
+    def test_tab_clicks_and_arrows_are_never_polled_for_scans(self):
+        self.api.GetAsyncKeyState.side_effect = lambda key: -32768 if key in (0x25, 0x27, 1) else 0
+        self.assertFalse(self.game.f8_down())
+        self.api.GetAsyncKeyState.assert_called_once_with(0x77)
         self.api.GetCursorPos.assert_not_called()
-        self.api.GetDC.assert_not_called()
-
-    def test_tab_click_uses_scaled_client_area_at_press_only(self):
-        # 1080p window on the secondary monitor. Selector x 0..660, y 90..159.
-        def position(ref):
-            ref._obj.x, ref._obj.y = self.token.left + x, self.token.top + y
-            return True
-
-        self.api.GetCursorPos.side_effect = position
-        self.api.GetAsyncKeyState.side_effect = lambda vk: -32768 if vk == 1 and held else 0
-        positions = ((-1, 100, False), (100, 89, False), (50, 160, False),
-                     (661, 140, False), (200, 125, True), (660, 159, True),
-                     # Inner Fragments button in a one- or two-row stash.
-                     (100, 160, wc.FRAGMENT_BUTTON), (163, 197, wc.FRAGMENT_BUTTON),
-                     # Inner button positions overlap across tab types.
-                     (200, 197, wc.FRAGMENT_BUTTON | wc.CATALYST_BUTTON | {"runes"}),
-                     (260, 160, wc.CATALYST_BUTTON | {"kalguuran"}),
-                     (320, 197, wc.CATALYST_BUTTON | {"soulcores"}),
-                     (338, 197, frozenset({"soulcores"})), (163, 216, False),
-                     (260, 216, frozenset({"kalguuran"})), (260, 221, False))
-        for x, y, valid in positions:
-            held = False
-            self.assertFalse(self.game.nav_down())
-            held = True
-            self.assertEqual(self.game.nav_down(), valid)
-            x, y = 110, 125
-            self.assertEqual(self.game.nav_down(), valid, "Dragging into a tab cannot trigger a scan")
-        self.assertEqual(self.api.GetCursorPos.call_count, len(positions))
-        self.api.GetDC.assert_not_called()
-
-    def test_socket_page_buttons_with_one_or_two_rows_of_stash_labels(self):
-        def position(ref):
-            ref._obj.x = token.left + round(x * scale)
-            ref._obj.y = token.top + round(y * scale)
-            return True
-
-        self.api.GetCursorPos.side_effect = position
-        pages = ((278, "runes"), (361, "kalguuran"), (445, "soulcores"),
-                 (527, "idols"), (610, "ancient"))
-        for height in (720, 1080, 1440, 1600, 2160):
-            token = replace(self.token, width=height*2, height=height)
-            scale = height / 1440
-            for x, page in pages:
-                # With a single row, the top overlaps the general tab strip.
-                for y in (211, 228, 258, 291):
-                    with self.subTest(height=height, page=page, y=y):
-                        gesture = wc._tab_click(self.api, token)
-                        if y == 211:
-                            self.assertIs(gesture, True)
-                        else:
-                            self.assertIsInstance(gesture, frozenset)
-                            self.assertEqual(gesture - {"fragments", "breach"}, {page})
-            for x, y in ((650, 258), (742, 233)):
-                self.assertEqual(wc._tab_click(self.api, token), {'gems'})
-            for x, y in ((485, 258), (568, 258), (850, 258), (527, 298)):
-                self.assertFalse(wc._tab_click(self.api, token))
-        self.api.GetDC.assert_not_called()
-
-    def test_press_in_an_overlay_does_not_count_as_a_tab_click(self):
-        def position(ref):
-            ref._obj.x, ref._obj.y = self.token.left + 300, self.token.top + 100
-            return True
-        self.api.GetCursorPos.side_effect = position
-        self.api.GetAsyncKeyState.side_effect = lambda vk: -32768 if vk == 1 else 0
-        self.api.WindowFromPoint.return_value = 100
-        self.assertFalse(self.game.nav_down())
-        self.api.WindowFromPoint.return_value = 71
-        self.assertFalse(self.game.nav_down())
-        self.api.GetDC.assert_not_called()
 
     def test_display_region_rejected_if_covered_during_read(self):
         self.api.WindowFromPoint.side_effect = [71]*9 + [84]
@@ -253,7 +197,6 @@ class GameWindowTests(unittest.TestCase):
         self.assertFalse(game.available)
         self.assertIsNone(game.active())
         self.assertFalse(game.f8_down())
-        self.assertFalse(game.nav_down())
         with self.assertRaises(wc.CaptureError):
             game.grab(self.token)
 

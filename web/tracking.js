@@ -18,7 +18,7 @@ const {openTracking,openReview,checkMatch,reviewBadge}=(()=>{
     modal('Tracking settings','<form id="trackingForm">'+
       '<div class="trackHead"><div><h3>Automatic sessions</h3><span class="muted">'+(info.log?'PoE 2 area log connected':'Map timing estimated from inventory scans')+'</span></div>'+
       '<label>Pause after <input id="idleMinutes" aria-label="Idle minutes" type="number" min="1" max="180" required value="'+info.idle_minutes+'"> min idle</label></div>'+
-      '<p>Active time covers the time inside each map. Open your stash within three minutes of returning to the hideout so Atlas Ledger can link your loot to the map.</p>'+
+      '<p>Active time covers the time inside each map. With Auto-scan on, open your stash within ten minutes of returning to the hideout to link your inventory to the map. F8 updates stash tabs only.</p>'+
       '<section><h3>Permanent inventory exclusions</h3>'+
       '<p>Skip these supplies in every slot when calculating map loot and biggest drops. Your stash and total wealth stay intact.</p>'+
       '<datalist id="supplyNames">'+choices.map(i=>'<option value="'+esc(i.name)+'"></option>').join('')+'</datalist>'+
@@ -89,7 +89,7 @@ const {openTracking,openReview,checkMatch,reviewBadge}=(()=>{
     function show(){
       const entry=panels[picker.selectedIndex];
       error.textContent='';
-      if(!entry){rows.innerHTML='<p>No recent slots to review. Open your stash with Auto-scan on or import a screenshot.</p>';return;}
+      if(!entry){rows.innerHTML='<p>No recent slots to review. Press F8 on a stash tab in PoE 2. For inventory, open your stash in the hideout with Auto-scan on or import a screenshot.</p>';return;}
       const {p}=entry;
       const list=p.items.map((item,index)=>({item,index})).filter(({item:i})=>i.row!=null&&i.col!=null&&(!flag.checked||checkMatch(i)));
       rows.innerHTML=list.map(({item:i,index})=>{

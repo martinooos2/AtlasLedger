@@ -210,7 +210,7 @@ async function importFiles(input,watching=false) {
   const button=$('#import'), errors=[], allActive=$('#all').checked||!wholeSet().length;
   button.disabled=true;
   for (const [index,file] of files.entries()) {
-    button.textContent='Syncing '+(index+1)+' / '+files.length;
+    button.textContent='Importing '+(index+1)+' / '+files.length;
     try {
       if(file.size>33554432) throw new Error('Use files under 32 MiB.');
       const capture=await api('import',file);
@@ -239,7 +239,7 @@ async function importFiles(input,watching=false) {
     if(current()==='history') {refreshWealth(); refreshActivity();}
   }
   importBusy=false;button.disabled=false; button.textContent='＋ Import scans';
-  notify(errors.length?errors.length+' failed. '+errors[0]:'Done · Imported '+files.length+' scan'+(files.length===1?'':'s')+'. No session was logged.',!!errors.length);
+  notify(errors.length?errors.length+' failed. '+errors[0]:'Done · Imported '+files.length+' inventory scan'+(files.length===1?'':'s')+'. No session was logged.',!!errors.length);
   return errors;
 }
 function gameCapture() {
@@ -265,13 +265,13 @@ function gameCapture() {
     if(batch.phase==='active') {sync({action:'cancel'});return;}
     const choice=k=>'<label class="syncChoice"><input type="checkbox" data-sync-kind="'+k+'" '+(batch.targets.includes(k)?'checked':'')+'>'+
       '<strong>'+esc(stashName(k))+'</strong><small>'+esc(k==='breach'?'Catalysts':k==='gems'?'Level 20 · Uncut':stashName(k)===labels[k]?'':labels[k])+'</small></label>';
-    modal('Sync affinity tabs',
-      '<p>Pick the pages to scan. Your selection is saved for next time. Tab colours can vary.</p>'+
+    modal('Sync checklist',
+      '<p>Choose the stash pages you want to refresh. Atlas Ledger remembers your selection.</p>'+
       '<div class="syncGrid">'+possible.filter(k=>!runePages.includes(k)).map(choice).join('')+'</div>'+
       '<label class="syncChoice runeToggle"><input type="checkbox" id="syncRunes"><strong>RUNE · All five pages</strong><small id="runeCount"></small></label>'+
       '<div class="syncGrid">'+runePages.map(choice).join('')+'</div>'+
-      '<p>Start sync, then open your stash in the hideout. Click each chosen tab and each selected icon inside RUNE. Pause one second on each page, even if it is empty.</p>'+
-      '<p>Auto-scan waits for Client.txt to confirm your hideout. Inventory tracking pauses during Sync. F8 reads only the visible stash page.</p>'+
+      '<p>Start sync, then open your stash in PoE 2. Press <kbd>F8</kbd> on each selected tab and each selected RUNE page, even if empty. Changing tabs alone won’t scan them.</p>'+
+      '<p>Only new F8 readings count toward this checklist. Sync leaves inventory Auto-scan unchanged. If Atlas Ledger detects you leaving the hideout, it closes the checklist and keeps your scans.</p>'+
       '<div class="actions spread"><span class="muted" id="syncSelection"></span><button class="primary" id="syncStart">Start sync</button></div>');
     const selectedTabs=()=>$$('[data-sync-kind]:checked').map(el=>el.dataset.syncKind);
     const count=()=>{
@@ -290,21 +290,22 @@ function gameCapture() {
     count();
     $('#syncStart').onclick=()=>sync({action:'start',targets:selectedTabs()});
   };
-  function displayBatch(s,pauseReason) {
+  function displayBatch(s) {
     const batch=s.sync, active=batch?.phase==='active', done=batch?.phase==='done';
     syncButton.hidden=!s.available||!batch;
     syncButton.disabled=posting;
     syncButton.textContent=active?'Cancel sync':'Sync';
+    syncButton.title=active?'Close the checklist and keep your scans':'Choose stash pages to scan with F8';
     progress.hidden=!active&&!done;
     const title='Atlas Ledger · Path of Exile 2';
-    document.title=active?(pauseReason?'Sync paused ':'Syncing ')+batch.completed.length+'/'+batch.targets.length+' · Atlas Ledger':
+    document.title=active?'F8 checklist '+batch.completed.length+'/'+batch.targets.length+' · Atlas Ledger':
       done?'Done syncing · Atlas Ledger':title;
     if(progress.hidden) return;
     const {completed,targets}=batch;
-    progress.innerHTML='<strong class="'+(done?'good':'gold')+'">'+(done?'Done syncing':'Syncing')+' · '+completed.length+'/'+targets.length+'</strong>'+
+    progress.innerHTML='<strong class="'+(done?'good':'gold')+'">'+(done?'Done syncing':'F8 checklist')+' · '+completed.length+'/'+targets.length+'</strong>'+
       '<div class="line">'+targets.map(k=>'<span class="'+(completed.includes(k)?'good':'muted')+'">'+
         (completed.includes(k)?'✓ ':'○ ')+esc(stashName(k))+'</span>').join('')+'</div>'+
-      (active&&pauseReason?'<span class="muted">Paused · '+esc(pauseReason)+'</span>':'');
+      (active?'<span>Press <kbd>F8</kbd> on each remaining page in PoE 2.</span>':'');
   }
   function display(s) {
     if (s.revision < db.capture.revision) return;
@@ -313,29 +314,30 @@ function gameCapture() {
     const pauseReason=!s.available||!s.auto||s.scanning?'':
       !s.active?(s.hideout==null?'Focus PoE 2 and enter your hideout so Client.txt can confirm your area.':'Focus PoE 2 in your hideout to resume.'):
       s.hideout===false?'Return to your hideout to resume.':
-      'Waiting for the game log (Client.txt) to confirm your area. Re-enter your hideout or use F8 for a stash tab.';
+      'Waiting for Client.txt to confirm your area. Re-enter your hideout to resume.';
     // The switch reflects the preference even while game capture is paused.
     toggle.setAttribute('aria-checked',String(s.auto));
     $('#autoState').textContent=!s.available?'Unavailable':!s.auto?'Off':s.scanning?'Active':'Paused';
     $('#autoState').classList.toggle('paused',!!pauseReason);
     toggle.title=!s.available?'Game capture unavailable':
-      (syncing?'Sync uses Auto-scan for stash tabs only. ':s.auto?'Auto-scan is on. ':'Auto-scan is off. ')+
-      (pauseReason||'Automatic reads require PoE 2 in focus and a confirmed hideout.');
+      (s.auto?'Inventory Auto-scan is on. ':'Inventory Auto-scan is off. ')+
+      (pauseReason||'Reads inventory on stash open and after unloading in a confirmed hideout.');
     $('#forceHint').hidden=!s.available;
-    displayBatch(s,pauseReason);
+    displayBatch(s);
     $('#liveMessage').hidden=!(s.state==='reading'||s.state==='error'||s.state==='ok'||s.message||pauseReason);
-    toggle.disabled=posting||!s.available||syncing;
+    toggle.disabled=posting||!s.available;
     status.className=({ok:'good',error:'bad',reading:'gold'})[s.state]||'';
     status.textContent=syncing&&s.state==='ok'?s.message.replace(/^Done · /,'Read · '):
-      s.message||pauseReason||(!s.available?'Game capture unavailable':s.active?'PoE 2 detected':'Waiting for PoE 2');
+      s.message||(pauseReason?'Inventory Auto-scan paused. '+pauseReason:
+        !s.available?'Game capture unavailable':s.active?'PoE 2 detected':'Waiting for PoE 2');
     $('#captureCount').textContent=s.count?num(s.count)+' game scan'+(s.count===1?'':'s'):'';
-    $('#captureCount').title='Includes stash tab changes, repeated readings and deposits. See Snapshots for the map count.';
+    $('#captureCount').title='Includes automatic inventory readings and F8 stash scans. See Snapshots for the map count.';
     if(s.inventory_check&&$('#dataset').value==='live')$('#audit').disabled=false;
-    hint.textContent=!s.available?'Use Import scans or Watch folder to add screenshots.':
-      pauseReason||
-      (syncing?'Sync reads stash tabs only. Click each tab or tap ← / → and pause one second. F8 refreshes the current tab.':
-       s.auto?'Open your stash in your hideout. Pause a second after unloading for the final inventory scan. F8 and tab changes refresh the stash only.':
-       'Turn on Auto-scan to read inventory in your hideout on stash open and after unloading. F8 refreshes only the visible stash tab.');
+    hint.textContent=!s.available?'Use Import scans or Watch folder to read inventory from screenshots.':
+      (syncing?'Press F8 on each selected stash page in PoE 2. ':'Press F8 in PoE 2 to scan the visible stash page. ')+
+      (pauseReason?'Inventory Auto-scan paused. '+pauseReason:
+       s.auto?'Auto-scan reads inventory when you open your stash in the hideout and again after you unload.':
+       'Turn on Auto-scan for inventory snapshots in your hideout.');
   }
   function canRefresh() {
     return !importBusy && !busy && !saving && !$('#dialog').open &&
@@ -437,7 +439,7 @@ async function checkFolder(state) {
 }
 function watchStatus(state){
   $('#watchStatus').hidden=false;
-  $('#watchStatus').textContent='Watching '+state.dir.name+' · '+state.count+' imported · '+state.failed+' skipped · Only new or updated PNGs and JPEGs. Closing this page stops imports.';
+  $('#watchStatus').textContent='Watching '+state.dir.name+' · '+state.count+' imported · '+state.failed+' skipped · Reading inventory only from new or updated PNGs and JPEGs. Closing this page stops imports.';
   $('#foot').textContent='Watching screenshots · '+state.count+' imported · '+state.failed+' skipped';
 }
 async function watchFolder(){
@@ -461,7 +463,7 @@ function log() {
   const list=dataSet();
   const check=$('#dataset').value==='live'&&db.capture?.inventory_check;
   modal('Scan log',(check?'<p><b>Last inventory check</b> · '+esc(date(check.when))+' · '+esc(check.text)+'</p>':'')+
-    '<p>Each row is one capture. A dash means that panel was skipped. Stash-only scans leave inventory unchanged. See Stash → Snapshots → All inventory scans for readings outside a map.</p><div class="scroll"><table><thead><tr><th>Scan</th><th>Time</th><th>Method</th><th>Stash</th><th>Read / slots</th><th>Inventory</th><th>Inventory ms</th><th>Total ms</th></tr></thead><tbody>'+
+    '<p>Each row is one capture. A dash means that panel was skipped. F8 reads the visible stash page. Auto-scan and screenshot imports read inventory only. See Stash → Snapshots → All inventory scans for readings outside a map.</p><div class="scroll"><table><thead><tr><th>Scan</th><th>Time</th><th>Method</th><th>Stash</th><th>Read / slots</th><th>Inventory</th><th>Inventory ms</th><th>Total ms</th></tr></thead><tbody>'+
     list.map((c,i)=>{
       const inv=c.inventory, tab=c.tab, items=inv?.items;
       const info=!items?'—':!items.length?'Empty':items.length===1&&valid(items[0])?
@@ -874,26 +876,27 @@ function wire() {
   $('#histquery').oninput=history;
   $('#close').onclick=()=>$('#dialog').close();
   $('#help').onclick=()=>modal('Using Atlas Ledger',
-    '<h3>1 · Scan your stash</h3><p>Open the stash and inventory in your hideout, clear search and move the cursor away from items. Atlas Ledger keeps the latest reading per layout and counts inventory once. You can also drop full-size PNGs into Stash or paste with Ctrl+V.</p>'+
+    '<h3>1 · Scan your stash and inventory</h3><p>Clear the stash search and move the cursor away from items. Atlas Ledger keeps the latest reading per layout and counts inventory once.</p>'+
     (db.capture?.available?'<h3>Auto-scan your inventory</h3><p>The Auto-scan switch remembers your choice between launches. <b>Active</b> means PoE 2 is in focus and the game log (Client.txt) confirms you are in your hideout. <b>Paused</b> means the switch is still on. Scans resume automatically when both conditions are met. Hover over the switch to see why it paused.</p>'+
-    '<p>If the log is missing or your area is unknown, automatic reads wait, including during Sync. Focus PoE 2 and re-enter your hideout to update the log. You can still use F8 for stash tabs or import a screenshot for inventory.</p>'+
-    '<p>Use windowed or borderless mode and the English game UI. Opening the stash in your hideout records your inventory and any recognized stash tab. After unloading, leave the stash open for about a second for the After dump scan. Switching tabs while Auto-scan is active updates the stash only.</p>'+
-    '<h3>Set up or refresh stash tabs</h3><p>F8 manually reads only the visible stash tab in PoE 2, even outside your hideout or with Auto-scan paused or off. PoE 2 also receives F8, so check your key bindings.</p>'+
-    '<p>Use Stash → Sync to choose your affinity tabs. Return to your hideout and click each tab or press ← / → in PoE 2. Pause one second per tab. F8 retries a missed tab. Sync temporarily enables Auto-scan for stash tabs only. It restores your previous setting when you finish or cancel. The checklist says Done syncing when all selected layouts have been read.</p>'+
+    '<p>Use windowed or borderless mode and the English game UI. Auto-scan reads only inventory when you open your stash in the hideout and again after you unload. Leave the stash open for about a second for the After dump scan. If your area is unknown, focus PoE 2 and re-enter your hideout to update the log.</p>'+
+    '<h3>Refresh stash tabs with F8</h3><p>Press <kbd>F8</kbd> in PoE 2 to scan only the visible stash page, even outside your hideout or with Auto-scan paused or off. Changing tabs alone does not scan them. PoE 2 also receives F8, so check your key bindings.</p>'+
+    '<p>For a checklist, choose pages in <b>Stash → Sync</b> and click <b>Start sync</b>. Press F8 on each selected page in PoE 2. Sync works independently of inventory Auto-scan and leaves its setting unchanged.</p>'+
     '<p>Closing the dashboard leaves the scanner running. Use Exit in the app or right-click the Atlas Ledger tray icon and choose Exit Atlas Ledger. Only text readings are saved.</p>':'')+
-    '<h3>Optional · Watch folder</h3><p>In Edge or Chrome select a dedicated game screenshot folder. Existing images are skipped. New or modified PNGs and JPEGs are processed locally while this page is open. Browser background throttling can delay imports. Use Stop watching to disconnect.</p>'+
+    '<h3>Optional · Import inventory</h3><p>In Stash, use <b>Import scans</b>, drop a full-size screenshot or paste with Ctrl+V. These imports and <b>Watch folder</b> read inventory only.</p>'+
+    '<p>To watch a folder in Edge or Chrome, select a dedicated game screenshot folder. Existing images are skipped. New or modified PNGs and JPEGs are processed locally while this page is open. Browser background throttling can delay imports. Use Stop watching to disconnect.</p>'+
     '<h3>2 · Review the subtotal</h3><p>Click a tab to show just that tab. Use checkboxes to combine tabs. Click a price to set a div override. The graph values captured quantities at the selected rates. Earlier totals can be lower if some tabs had not yet been scanned. One Divine Orb always counts as 1 div. If 50 Chaos buy 1 div, for example, enter 0.02 for each Chaos. The saved market snapshot has a fixed date and does not update automatically. Refresh both sides of any transfer or deselect one to avoid counting moved items twice.</p>'+
     '<p>For <b>GEM</b>, sort by <b>Gem Level</b> and scroll to the top. Clear the filters or select <b>Uncut</b>. Only visible level 20 (XX) Uncut Skill and Spirit Gems count. Use <b>Stash → … → Refresh GEM + Conquerors prices</b> for both gem types, Sanguar materials, Bloodvials, signets and other Conqueror drops.</p>'+
-    '<p>Select <b>Fragments</b>, <b>Breach</b> or <b>Expedition</b> in Sync, or press F8 with the tab open. In Fragments, open the <b>Fragments</b> page. Tablets and Trials are excluded. In Breach, open <b>Catalysts</b>. This includes regular and refined catalysts and the three slots above them. Wombgifts are excluded.</p>'+
+    '<p>Press F8 on each of the <b>Fragments</b>, <b>Breach</b> and <b>Expedition</b> tabs you want to scan. In Fragments, open the <b>Fragments</b> page. Tablets and Trials are excluded. In Breach, open <b>Catalysts</b>. This includes regular and refined catalysts and the three slots above them. Wombgifts are excluded.</p>'+
     '<p>Under <b>Stash → …</b>, choose <b>Refresh Fragments + Breach prices</b> to update both tabs together. Choose <b>Refresh Expedition prices</b> for Expedition and Verisium items.</p>'+
     '<p>Choose <b>Stash → … → Refresh Abyss prices</b> to check prices for bones, omens and Kulemak’s Invitation. Open your Abyss tab and press F8 to update the quantities. Click an unpriced item’s price cell to set a manual value.</p>'+
-    '<p>In <b>Sync</b>, select <b>RUNE · All five pages</b> and click each icon across the top of the in-game tab. Pause one second on each. In <b>Stash → Tabs</b>, click RUNE for the combined balance or a page name to see just that page. Scanning an empty page clears only that page.</p>'+
+    '<p>In <b>Sync</b>, select <b>RUNE · All five pages</b>. Open each page in PoE 2 and press F8 on each one. In <b>Stash → Tabs</b>, click RUNE for the combined balance or a page name to see just that page. Scanning an empty page clears only that page.</p>'+
     '<p>Choose <b>Stash → … → Refresh socket &amp; jewel prices</b> to update quotes. '+esc(heartHint)+' Enable <b>Use saved prices</b> to apply them. Each socketable stack needs to be worth at least 3 Chaos before grouping. Smaller stacks stay visible in Tabs for price overrides and are excluded from totals, sales and exports. A manual item price includes every stack of that item.</p>'+
-    '<h3>3 · Review your loot and wealth</h3><p>Open your stash within ten minutes of returning to the hideout. Sessions groups repeated visits to each map and ranks your biggest drops. Click a drop to see the snapshot. Map loot groups readings by map, including Expedition logbooks. All inventory scans includes repeats, deposits and unlinked visits. The app remembers your view.</p>'+
-    '<p>The desktop app uses local game area times and the Windows idle timer. Tracking settings controls the idle threshold and supplies excluded from map loot. With no game log, timings are estimates. Waystones and tablets never incur automatic costs. Auto-scan controls panel capture. Exit stops tracking.</p>'+
+    '<h3>3 · Review your loot and wealth</h3><p>Map loot comes from inventory only. With Auto-scan on, open your stash within ten minutes of returning to the hideout. Sessions groups repeated visits to each map and ranks your biggest drops. Click a drop to see the snapshot. Map loot groups readings by map, including Expedition logbooks. All inventory scans includes repeats, deposits and unlinked visits. The app remembers your view.</p>'+
+    '<p>The desktop app uses local game area times and the Windows idle timer. Tracking settings controls the idle threshold and supplies excluded from map loot. With no game log, timings are estimates. Waystones and tablets never incur automatic costs. Exit stops tracking.</p>'+
     '<p>Review matches shows icon similarity and flags uncertain slots. Save corrects one reading. Teach also remembers a new icon signature locally. Counts are read again each time. Use Learned items to forget an example.</p>'+
     '<p>Loot uses the previous inventory scan, even when hidden. Each stack counts once when first seen. Only increases count in the same slot. Deposits add nothing. Moving items between slots can make them look new. Open Excluded to check carried quantities.</p>'+
-    '<p>For a wealth session, refresh all supported stash tabs and inventory before starting and again before saving. Totals include all tracked panels regardless of your sidebar filters. Session files are in local/sessions. Test scans stay separate.</p>'+
+    '<p>For a wealth session, press F8 on each tracked stash page and refresh your inventory before starting. Repeat before saving to account for transfers. Totals include all tracked panels regardless of your sidebar filters.</p>'+
+    '<p>Choose <b>Save &amp; end session</b> to finish before starting another. Confirm a partial save to keep the starting balances of pages you haven’t refreshed. With no new readings, only the opening balance and time are saved. Session files are in local/sessions. Test scans stay separate.</p>'+
     '<h3>Manage snapshots</h3><p>Use the menu beside a snapshot to pin, rename, merge into the previous map or delete it from this list. These changes do not affect the original scans. Duration uses active map time where available. Export to strategy opens a Farming draft.</p>'+
     '<h3>4 · Measure a farming run</h3><p>In Farming, choose two saved scans or screenshots of the same inventory or specialist tab. Start the timer or enter minutes. Check the stacks, uncheck transfers and enter all map and tablet costs. Save one session to local/farming.jsonl. Test scans cannot be saved as income. Their rates share the local price list.</p>'+
     '<h3>Coverage and storage</h3><p>Recognition is experimental. Standard, quad and tablet views show layout estimates only. Other tabs can contain unrecognized items. The app keeps the latest 100 captures, the latest 100 inventory scans and the last usable reading per stash layout. File times reflect the last modification of the screenshot. Manual prices, readings and sessions are stored as text under local. Screenshots stay out of those files. No trade searches, account sign-in or game controls are used.</p>');

@@ -67,7 +67,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
   function age() {
     const test=$('#dataset').value!=='live', when=dataSet().at(-1)?.when;
     $('#syncAge').textContent=test?'Test scans':relative(when);
-    $('#syncAge').title=test?'Examples only':when?dateTitle(when):'Open the stash in game or import scans';
+    $('#syncAge').title=test?'Examples only':when?dateTitle(when):'Press F8 in PoE 2 for stash tabs or import an inventory screenshot';
   }
   function prettyTime(s,withSeconds=false) {
     const when=new Date(s), now=new Date();
@@ -175,7 +175,7 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
       const [r,g,b]=color.slice(1).match(/../g).map(s=>parseInt(s,16)/255).map(x=>x<=.04?x/12.92:((x+.055)/1.055)**2.4);
       el.style.color=.2126*r+.7152*g+.0722*b>.18?'#131313':'#fff';
     }
-    $('#sideHelp').innerHTML=(!kinds.length?'<p>Open your stash in PoE 2 or import a screenshot.</p>':'')+
+    $('#sideHelp').innerHTML=(!kinds.length?'<p>Press F8 on a stash tab in PoE 2. Auto-scan and screenshot imports read inventory only.</p>':'')+
       stashOrder().filter(k=>loc[k]&&!loc[k].items).map(k=>'<div class="layoutOnly" title="'+esc(loc[k].detail)+'">'+esc(stashName(k))+' · Layout only</div>').join('')+
       (selected.has('inventory')?ignoredSummary(loc.inventory):'');
     rows=allRows.filter(i=>selected.has(i.kind));
@@ -373,8 +373,8 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
     } else body=visible.map(line).join('');
     const onlyPage=selected.size===1?[...selected][0]:null;
     const message=rows.length?'No items match these filters.':snap?
-      currentRow?'No new loot in this reading.':'Open the stash after a map with Auto-scan enabled to see your loot here.':
-      !dataSet().length?'Open your stash or drop a game screenshot here.':
+      currentRow?'No new loot in this reading.':'With Auto-scan on, open your stash in the hideout after a map to record your inventory.':
+      !dataSet().length?'Press F8 on a stash tab in PoE 2 or drop an inventory screenshot here.':
       runePages.includes(onlyPage)?'No stacks found on the '+labels[onlyPage]+' page.':
       selected.size?'The selected tabs are empty.':'Select a tab to see items.';
     $('#holdings').innerHTML='<table aria-label="'+(snap?'Snapshot items':'Holdings')+'"><thead><tr>'+headings+

@@ -4,7 +4,7 @@ Atlas Ledger is a local Path of Exile 2 stash and farming tracker for Windows. I
 
 [Build from source](#development) · [Package the Windows app](#portable-windows-build) · [Source layout](#source-layout) · [License](#license)
 
-Version 0.18 tracks level 20 Uncut Skill and Spirit Gems and all 21 Conqueror currencies. GEM supports Sync, F8, screenshot imports and Farming comparisons. The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
+Version 0.19 separates automatic inventory scans from manual stash updates. Use **F8** to refresh a stash tab and **Save & end session** to close a wealth session, even with incomplete readings. The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
 
 ## Start here
 
@@ -19,21 +19,21 @@ Choose **Exit** in each running copy. Each folder has its own history. Extract t
 
 ### Scan while playing
 
-1. The Windows app remembers the **Auto-scan** switch in **Stash** and the tray menu. Leave it on to read your stash in the hideout. **Active** means PoE 2 is focused and its local `Client.txt` confirms a hideout for that game process. **Paused** means the app is waiting for focus or a verified hideout. **Off** disables automatic reads until you enable them or start Sync.
-2. For initial setup, use **Stash → Sync**, choose the layouts in your affinity folder and click **Start sync**. In PoE 2, click each tab yourself or tap Left or Right. Wait about a second on each. **F8** refreshes just the visible stash tab, even with Auto-scan off. The game also receives F8, so check your key bindings.
-3. **Syncing** shows progress for new readings only. **Done syncing** means each selected layout has returned an item reading. The setup checklist pauses inventory tracking while active. Finishing, cancelling or leaving the hideout restores the previous Auto-scan mode.
-4. After each map, open the stash with your inventory visible. Auto-scan reads the inventory and visible tab on opening. Unload your loot, then keep the stash open for about a second so it can record the remaining inventory. The next map can now count new items in those same slots.
-5. Tab-strip clicks and Left or Right update the visible stash tab only. Rapid changes can skip intermediate tabs. **Stash → Scan log** lists individual readings, including stash-only scans.
+1. Enable **Auto-scan** in **Stash** or the tray menu for inventory tracking. The Windows app remembers your choice. **Active** means PoE 2 is focused and its local `Client.txt` confirms a hideout. **Paused** means the app is waiting for focus or a verified hideout. **Off** disables automatic inventory reads.
+2. After each map, open the stash with your inventory visible. Auto-scan checks the English Stash title and reads only your inventory on opening. Deposit the loot, then keep the stash open for about a second so it can record the remaining inventory.
+3. To update a stash balance, open that tab in PoE 2 and press **F8**. F8 reads only the visible stash tab, even with Auto-scan off. The game also receives F8, so check your key bindings. Changing tabs alone never triggers a scan.
+4. For several tabs, use **Stash → Sync**, choose your layouts and click **Start sync**. Open each selected tab or page and press **F8** on each one. Sync is a checklist. It leaves inventory tracking and the Auto-scan switch unchanged.
+5. **F8 checklist** shows progress for new readings only. **Done syncing** means every selected layout has a fresh reading. **Stash → Scan log** lists each capture.
 
 ### Game capture troubleshooting
 
 Keep PoE 2 in focus, using windowed or borderless mode at least 720 pixels high. Auto-scan looks for the English Stash title and the inventory grid. Clear the stash search field and move the pointer off items. Overlays and exclusive fullscreen can interfere with capture. You can also import screenshots.
 
-Automatic reads, including tab changes during Sync, pause on the first logged area transition, while mapping, in town or when the log is unavailable. Re-enter your hideout if the log cannot confirm your area. F8 remains a manual stash-only shortcut. Closing the dashboard leaves the tray app running.
+Automatic inventory reads pause when you leave the hideout, switch windows or the game log cannot confirm your area. Re-enter your hideout if needed. F8 remains a manual stash-only shortcut. Closing the dashboard leaves the tray app running.
 
 ### File imports
 
-Open **…** at the end of the **Stash** toolbar. **Import scans** accepts PNG or JPEG files up to 32 MiB. You can also drop files or paste a screenshot. For stash scans use the original game window with inventory open, no tooltip and an empty search field. For inventory alone, use the complete 12 × 5 grid at its original size with dividers visible. Importing an inventory crop preserves earlier stash balances.
+File imports work independently of live capture. Open **…** at the end of the **Stash** toolbar. **Import scans** accepts PNG or JPEG files up to 32 MiB. You can also drop files or paste a screenshot. Use the complete 12 × 5 inventory grid at its original size with dividers visible. Imports and **Watch folder** record only inventory, even with a stash tab visible. Use **F8** in game to refresh a stash balance. A direct file comparison in **Farming** stays separate from these readings.
 
 **Watch folder** in Edge or Chrome reads new or modified PNGs and JPEGs from your chosen directory. The watcher skips existing files, waits for the file to settle and stops when the page closes or you click **Stop watching**. Import times can be longer in background tabs. Check the import count when returning to the app.
 
@@ -69,7 +69,7 @@ This build was calibrated on 3440 × 1440 images with a keyboard and mouse layou
 
 ## Automatic sessions and biggest drops
 
-The desktop app reads area transitions from the local PoE 2 Client.txt. It uses map names, instance identifiers and times to combine repeat visits. No chat is saved. Map timing continues while the dashboard is closed. Auto-scan controls panel capture. Exit the app to stop both.
+The desktop app reads area transitions from the local PoE 2 Client.txt. It uses map names, instance identifiers and times to combine repeat visits. No chat is saved. Map timing continues while the dashboard is closed. Auto-scan controls inventory capture. Exit the app to stop both.
 
 Open the stash within ten minutes of returning to the hideout, before unloading. A stop of up to five minutes in town or a side area can precede the hideout. The clock stops when you leave the map. A deposit ends the loot reading for that visit. Repeated openings after the first three minutes stay outside map loot. **Sessions** shows the map, time played, loot and hourly rate. Map openings without a reading show **No snapshot**. Click a map or a ranked drop to see its snapshot. **Biggest drops** ranks the top ten priced item stacks per map, using the current rates. Today starts at local midnight and This week starts on Monday. All time covers the available tracked map history. Multiple pickups of the same item on one map appear together.
 
@@ -101,10 +101,11 @@ Each Uncut Skill or Spirit Gem needs both matching artwork and a readable XX. Lo
 
 ## Wealth sessions
 
-1. Before playing, scan your inventory and cycle through all supported stash tabs you want to measure. Check your counts and prices in **My scans**. Finish moving items before taking these readings.
-2. In **Sessions**, start a wealth session and optionally name it. The app records the most recent usable readings of your inventory and all tracked stash layouts with item counts. Stash display filters do not limit this starting set. The starting readings survive an app restart.
-3. When you finish playing, reopen the stash with Auto-scan enabled and cycle through those same tabs. You need at least one new scan. If some panels still have their opening readings, rescan them or explicitly confirm a partial comparison.
-4. Check the change and finish the session to save it. A tab first scanned after the start has no opening balance and stays outside the calculation. Missing rates, uncertain counts or incomplete coverage can make the result partial. Cancel if you want to discard the active comparison.
+1. Finish moving items, open the stash with Auto-scan enabled and press **F8** on each stash tab you want to measure. Check your inventory, stash counts and prices in **My scans**.
+2. In **Sessions**, optionally enter a name and click **Start session**. The app keeps the latest usable inventory and stash readings as opening balances, including tabs hidden by display filters. These readings survive a restart.
+3. At the end, reopen the stash with Auto-scan enabled and press **F8** on the same tabs. These manual balances count toward total wealth. Map loot uses inventory readings only. Tabs first scanned after the start have no opening balance and stay outside the comparison.
+4. Click **Save & end session**. If some locations still have their opening readings, rescan them or confirm a partial comparison. If none were refreshed, you can explicitly confirm saving just the opening balance and duration. Wealth change and hourly rate stay unavailable. Missing prices and uncertain counts can also make a result partial.
+5. Click **Start session** to begin another session immediately. Choose **Discard** instead of saving if you want to drop an active comparison.
 
 The app totals each item across the tracked inventory and stash before comparing quantities. For example, 10 Divine Orbs in Currency plus 2 in inventory changing to 12 in Currency and none in inventory gives a change of zero. Spending reduces wealth. Purchases, sales and transfers to untracked locations can also affect the change. Atlas Ledger values both balances with the same rates at the time you finish. Later rate changes leave saved results intact.
 
@@ -112,7 +113,7 @@ The app totals each item across the tracked inventory and stash before comparing
 
 ### GEM and Conqueror drops
 
-Select **GEM** in **Stash → Sync**. In the hideout, sort the GEM stash by **Gem Level** and scroll to the top with the level 20 section visible. Clear all filters or select **Uncut**. Pause on the tab or press **F8**. Only visible level 20 Uncut Skill and Spirit Gems count. Keep the mouse away from items. Rescan after clearing any tooltips.
+Select **GEM** in **Stash → Sync**. In the hideout, sort the GEM stash by **Gem Level** and scroll to the top with the level 20 section visible. Clear all filters or select **Uncut**. Move the mouse away from items and press **F8**. Only visible level 20 Uncut Skill and Spirit Gems count. Rescan after clearing any tooltips.
 
 The inventory and the two flexible rows of the Currency tab support Sanguar Resin, Thread and Oil, three grades each of iron, hide and gold, Raw Bloodstone, all four Bloodvials, all three Sevira's Signets and Mark of Silas. The 3c socketable minimum does not apply to these drops or gems.
 
@@ -120,7 +121,7 @@ Choose **Stash → … → Refresh GEM + Conquerors prices** for the [poe.ninja 
 
 ### Fragments
 
-In the hideout, open your Fragment tab and click the **Fragments** page. An existing Sync checklist keeps its selections, so tick **Fragments** once to include it. You can also press **F8** with that page visible. Click **Stash → Tabs → Fragments** for the subtotal. Use **Edit synced tabs** to give it the same label as in game. **Farming** compares two Fragments readings. The Tablets and Trials pages never replace your Fragments balance.
+In the hideout, open your Fragment tab, click the **Fragments** page and press **F8**. An existing Sync checklist keeps its selections, so tick **Fragments** once to include it. Click **Stash → Tabs → Fragments** for the subtotal. Use **Edit synced tabs** to give it the same label as in game. **Farming** compares two Fragments readings. The Tablets and Trials pages never replace your Fragments balance.
 
 Choose **Stash → … → Refresh Fragments + Breach prices** to update the [poe.ninja Fragments](https://poe.ninja/poe2/economy/conquerorsofwraeclast/fragments) and Breach exchange quotes. The app requests public rates without sending your scans. It caches prices for ten minutes and keeps saved quotes if a feed fails. Turn on **Use saved prices** to apply them. Manual prices take precedence. The socketable threshold applies only to socketables.
 
@@ -128,13 +129,13 @@ The same item can occupy separate stacks in different tabs. Rescan both location
 
 ### Breach and Expedition
 
-Tick **Breach** and **Expedition** in **Stash → Sync** to add them to an existing checklist. In the hideout, open **Breach → Catalysts**, pause for the scan, then open **Expedition**. You can also press **F8** on either tab. View each subtotal in **Stash → Tabs**. Dark placeholder icons count as empty. A conflicting icon or uncertain quantity goes to review.
+Tick **Breach** and **Expedition** in **Stash → Sync** to add them to an existing checklist. In the hideout, open **Breach → Catalysts** and press **F8**, then open **Expedition** and press **F8** again. View each subtotal in **Stash → Tabs**. Dark placeholder icons count as empty. A conflicting icon or uncertain quantity goes to review.
 
 **Refresh Fragments + Breach prices** covers catalysts, Breach Splinters, Breachstones and Breachlord Sac. **Refresh Expedition prices** checks the [Expedition](https://poe.ninja/poe2/economy/conquerorsofwraeclast/expedition), [Verisium](https://poe.ninja/poe2/economy/conquerorsofwraeclast/verisium) and Fragments feeds. Shared Triskelions use the most recent verified price. A Saga without a league quote remains unpriced until a quote appears or you click its price and enter a manual value in Divines. The app uses the saved Chaos conversion for amounts below one Divine.
 
 ### Abyss
 
-Open your Abyss tab in the game and press **F8** or let Auto-scan read it in the hideout. In an existing installation, select **Abyss** in the **Sync** checklist if you want to include it there. Choose the tab under **Stash → Tabs** for a subtotal. F8 and tab changes update your holdings without creating map loot. **Farming** supports comparisons of two Abyss readings.
+Open your Abyss tab in game and press **F8**. In an existing installation, select **Abyss** in the **Sync** checklist if you want to include it there. Choose the tab under **Stash → Tabs** for a subtotal. F8 updates holdings without adding map loot. **Farming** supports comparisons of two Abyss readings.
 
 Choose **Stash → … → Refresh Abyss prices** to update [bones](https://poe.ninja/poe2/economy/conquerorsofwraeclast/abyssal-bones), [omens](https://poe.ninja/poe2/economy/conquerorsofwraeclast/omens) and Kulemak's Invitation from the poe.ninja exchange in Conquerors of Wraeclast. The app requests three public feeds on demand, without sending scans or account details. It reuses quotes for ten minutes and keeps the previous cache if a feed fails. Enable **Use saved prices** for the quotes to apply. Abyss uses the quoted Divine value per unit, including small stacks. Unquoted items stay visible and can be priced manually. Your overrides apply across panels.
 
@@ -146,7 +147,7 @@ The inventory reader checks the artwork and red slot background for **Heart of t
 
 Automatic pricing includes a socketable stack worth **at least 3 Chaos** at the full quote before display rounding. Six runes at 0.5c each qualify. Two separate stacks of three do not. Smaller stacks stay visible with a **Below 3c** label. Map loot uses just the newly added quantity in each slot. A manual item price overrides this cutoff. The quote uses poe.ninja's Chaos conversion and the ledger uses your active Chaos rate to express the result in Divines.
 
-Choose **Sync → RUNE · All five pages** or select individual pages. If you have an older saved checklist, add the new pages there. Start sync, open your stash in the hideout and click each selected icon across the top of the socketable tab. Pause a second on each page. The five icons from left to right open Runes, Kalguuran Runes, Soul Cores, Idols and Ancient Augments. **F8** refreshes just the visible page.
+Choose **Sync → RUNE · All five pages** or select individual pages. If you have an older saved checklist, add the new pages there. Start sync, open your stash in the hideout and press **F8** on each selected page. The five icons from left to right open Runes, Kalguuran Runes, Soul Cores, Idols and Ancient Augments. Each press refreshes only the visible page.
 
 In **Stash → Tabs**, click **RUNE** for the combined balance or a page name for its stacks. The counter shows how many pages have a saved reading. A new reading replaces only that page, including when it is empty. The combined balance is a shortcut and contributes no extra value to wealth sessions. Map loot stays inventory-only.
 
@@ -190,7 +191,7 @@ The inventory reader uses an extra colour check on Delirium liquids. It keeps an
 | `local/snapshots.json` | Pinned, named, edited and merged snapshots, plus deletion markers. Saved snapshots can outlast the rolling scan history |
 | `local/sync.json` | Supported layouts selected for the last sync |
 | `local/active_session.json` | Opening balances for the active wealth session. Cleared when you finish or cancel |
-| `local/sessions/<id>.json` | One file per finished wealth session containing both balances and the item changes |
+| `local/sessions/<id>.json` | One file per saved wealth session. Sessions saved without a new reading have no measured change |
 | `local/farming.jsonl` | One UTF-8 JSON object per saved single-panel farming run. Created on first save |
 | `local/prices.json`, `local/preferences.json` | Unit price overrides and saved-price preference |
 | `local/market.json` | Optional private rate snapshot with provider, timestamp, source links and rates by catalogue ID |
@@ -205,7 +206,7 @@ The inventory reader uses an extra colour check on Delirium liquids. It keeps an
 
 The inventory and stash files mirror the latest readings. Back up the entire `local` folder after selecting **Exit Atlas Ledger**.
 
-The app stores structured readings. It does not save screenshot files, chat messages or copied file paths in the ledger. While the app runs, the Windows reader checks F8 and the active window. In a verified, focused hideout, Auto-scan listens for tab changes and checks the stash title up to four times per second. It watches the inventory grid only while the stash is visible. The scanner releases temporary images after use. Crops of imported files can remain in browser memory until the page closes. The app does not read game memory, issue keystrokes or poll the clipboard. Keep the local data folder private.
+The app stores structured readings. It does not save screenshot files, chat messages or copied file paths in the ledger. While the app runs, the Windows reader checks F8 and the active window. In a verified, focused hideout, Auto-scan checks the stash title up to four times per second. It watches the inventory grid only while the stash is visible. The scanner releases temporary images after use. Crops of imported files can remain in browser memory until the page closes. The app does not read game memory, issue keystrokes or poll the clipboard. Keep the local data folder private.
 
 ## Source layout
 

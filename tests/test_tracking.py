@@ -89,6 +89,25 @@ class TrackingTests(unittest.TestCase):
         self.assertEqual(self.activity()["sessions"][0]["maps"], 3)
         self.assertEqual(self.data.read("scans", []), scans)
 
+    def test_manual_stash_changes_and_withdrawals_never_earn_map_loot(self):
+        self.log.state.return_value["maps"] = [run("Mire", (10, 100)), run("Hive", (140, 200))]
+        def stash(at, quantity):
+            return dict(id=str(at), when=iso(at), method="F8",
+                        tab=dict(kind="currency", items=capture(at, divine=quantity)["inventory"]["items"]))
+
+        # A player deposits the first drop and withdraws a different stack.
+        # It is carried into the next map, where just two more are found.
+        self.data.put("scans", [stash(1, 50), capture(101, chaos=3), stash(102, 1500),
+                                capture(104, "After dump", divine=12), stash(108, 1),
+                                capture(201, divine=14), stash(203, 3000)])
+        self.now(205)
+        rows = self.rows()
+        self.assertEqual(set(rows), {"101", "104", "201"})
+        self.assertFalse(rows["104"]["map_loot"])
+        self.assertEqual(rows["101"]["revenue_div"], .03)
+        self.assertEqual(rows["201"]["revenue_div"], 2)
+        self.assertEqual(self.activity()["sessions"][0]["maps"], 2)
+
     def test_visit_repeats_reentry_no_automatic_cost(self):
         self.log.state.return_value["maps"] = [run("Mire", (10, 100), (170, 240))]
         self.data.put("scans", [

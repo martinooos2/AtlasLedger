@@ -9,8 +9,6 @@ import sys
 
 from PIL import Image
 
-from .panels import RUNE_PAGES
-
 
 class CaptureError(RuntimeError):
     """The game window could not be captured safely."""
@@ -32,10 +30,7 @@ _CLIENTS = {
     for arch in ("", "_x64")
     for platform in ("", "steam", "_steam", "epic", "_epic", "egs", "_egs")
 }
-_F8, _LEFT, _RIGHT, _LBUTTON = 0x77, 0x25, 0x27, 0x01
-FRAGMENT_BUTTON = frozenset({"fragments"})
-CATALYST_BUTTON = frozenset({"breach"})
-_SOCKET_BUTTONS = tuple(zip((244, 327, 410, 492, 575), RUNE_PAGES, strict=True))
+_F8 = 0x77
 _SRCCOPY = 0x00CC0020
 _CAPTUREBLT = 0x40000000
 _QUERY_LIMITED_INFORMATION = 0x1000
@@ -57,7 +52,6 @@ class _Win32:
 
         bind(user, "GetForegroundWindow", wt.HWND)
         bind(user, "WindowFromPoint", wt.HWND, wt.POINT)
-        bind(user, "GetCursorPos", wt.BOOL, wt.LPPOINT)
         bind(user, "IsWindowVisible", wt.BOOL, wt.HWND)
         bind(user, "IsIconic", wt.BOOL, wt.HWND)
         bind(user, "GetWindowTextW", ct.c_int, wt.HWND, wt.LPWSTR, ct.c_int)
@@ -203,40 +197,11 @@ def _display_region(api, token, box):
     return image
 
 
-def _tab_click(api, token):
-    """Called once at physical button down, never as the cursor moves."""
-    cursor = wt.POINT()
-    if not api.GetCursorPos(ct.byref(cursor)) or api.WindowFromPoint(cursor) != token.hwnd:
-        return False
-    scale = token.height / 1440
-    x, y = cursor.x - token.left, cursor.y - token.top
-    if 0 <= x <= round(880 * scale) and round(120 * scale) <= y <= round(212 * scale):
-        return True
-    # One row of stash labels shifts inner buttons up by 47px. The two
-    # possible ranges overlap both each other and the ordinary strip.
-    # LiveCapture checks the settled page before allowing any item read.
-    if not round(212 * scale) < y <= round(293 * scale):
-        return False
-    candidates = frozenset()
-    # GEM's Uncut filter can restore a full reading after a category filter.
-    if round(649 * scale) <= x <= round(839 * scale) and y <= round(283 * scale):
-        candidates |= {"gems"}
-    if y <= round(287 * scale):
-        if round(111 * scale) <= x <= round(325 * scale):
-            candidates |= FRAGMENT_BUTTON
-        if round(225 * scale) <= x <= round(438 * scale):
-            candidates |= CATALYST_BUTTON
-    for left, kind in _SOCKET_BUTTONS:
-        if round(left * scale) <= x <= round((left + 69) * scale):
-            candidates |= {kind}
-            break
-    return candidates or False
-
-
 class GameWindow:
     def __init__(self):
         self._api = None
-        self._pressed = {}
+        self._f8_held = False
+        self._f8_window = None
         if sys.platform == "win32":
             try:
                 self._api = _Win32()
@@ -256,38 +221,19 @@ class GameWindow:
                 pass
         return None
 
-    def _down(self, keys):
-        if not self.available:
-            return False
-        down = [key for key in keys if self._api.GetAsyncKeyState(key) & 0x8000]
-        for key in keys:
-            if key not in down:
-                self._pressed.pop(key, None)
-        if not down:
-            return False
-        # Latch the original target through release. Regaining focus or
-        # dragging into the selector cannot turn a held input into a new tap.
-        try:
-            with _physical_pixels(self._api):
-                token = _active(self._api)
-                for key in down:
-                    if key not in self._pressed:
-                        gesture = token and (key != _LBUTTON or _tab_click(self._api, token))
-                        self._pressed[key] = (token, gesture) if gesture else None
-                    elif self._pressed[key] and self._pressed[key][0] != token:
-                        self._pressed[key] = None
-                return next((self._pressed[k][1] for k in down if self._pressed[k]), False)
-        except (CaptureError, OSError):
-            for key in down:
-                self._pressed[key] = None
-            return False
-
     def f8_down(self):
-        return self._down((_F8,))
-
-    def nav_down(self):
-        """Return a latched arrow/tab gesture or candidate inner page layouts."""
-        return self._down((_LEFT, _RIGHT, _LBUTTON))
+        """Latch the focused game on press. Refocusing while held is not a new press."""
+        if not self.available or not (self._api.GetAsyncKeyState(_F8) & 0x8000):
+            self._f8_held = False
+            self._f8_window = None
+            return False
+        token = self.active()
+        if not self._f8_held:
+            self._f8_held = True
+            self._f8_window = token
+        elif self._f8_window != token:
+            self._f8_window = None
+        return self._f8_window is not None
 
     def grab(self, token, box=None):
         """Return the requested client area only if this exact window stayed active."""

@@ -69,7 +69,7 @@ const {wireActivity,refreshActivity}=(()=>{
       metric('Revenue',compactDiv(session.revenue_div))+metric('Costs',compactDiv(session.cost_div))+
       metric('Net',compactDiv(session.net_div,true),tone(session.net_div)));
     update('#activityRuns',session.runs.map(runRow).join('')||
-      '<p class="activityEmpty">Waiting for the first map snapshot.</p>');
+      '<p class="activityEmpty">After a map, open your stash in the hideout with Auto-scan on to record your inventory.</p>');
   }
 
   function dropRow(d,index) {

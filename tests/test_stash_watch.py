@@ -13,7 +13,7 @@ from atlas.scans import LocalData
 from atlas.snapshots import Snapshots
 from atlas.tracking import Tracking
 from atlas.stash_probe import header_box
-from atlas.stash_watch import unloaded
+from atlas.stash_watch import grid_box, unloaded
 from atlas.win_capture import Window
 from tests.test_stash_probe import strip
 
@@ -24,10 +24,13 @@ class FakeGame:
     visible_grid = True
     focused = True
     force = False
-    nav = False
     stacks = 3
     highlight = False
     token = Window(1, 2, 0, 0, 1920, 1080)
+
+    def __init__(self):
+        self.boxes = []
+        self.nav_down = Mock(return_value=False)
 
     def active(self):
         return self.token if self.focused else None
@@ -35,11 +38,9 @@ class FakeGame:
     def f8_down(self):
         return self.force
 
-    def nav_down(self):
-        return self.nav
-
     def grab(self, token, box):
         assert token == self.active()
+        self.boxes.append(box)
         x, y, right, bottom = box
         image = Image.new("RGB", (right-x, bottom-y), "#080810")
         if self.stash:
@@ -74,7 +75,8 @@ class FakeScanner:
         assert frame.getpixel((1295,620)) == (0,0,0)
         return {"id":"tab-only","tab":{"kind":"currency","name":"Currency","items":[]}}
 
-    def scan(self, frame):
+    def scan_inventory(self, frame):
+        assert frame.getpixel((200, 400)) == (0, 0, 0)
         self.calls += 1
         n = sum(frame.getpixel((1295 + round(i*630/12), 620))[0] == 255 for i in range(3))
         return {"id":str(self.calls), "inventory":inventory(n), "tab":None}
@@ -104,6 +106,22 @@ class StashWatchTests(unittest.TestCase):
 
     def saved(self):
         return [(s["method"], len(s["inventory"]["items"])) for s in self.data.read("scans", [])]
+
+    def test_auto_reads_only_title_and_inventory_even_when_switching_tabs(self):
+        self.game.stash = True
+        self.step()
+        for gesture in (True, frozenset({"fragments"}), frozenset({"breach"}), frozenset({"runes"})):
+            self.game.nav_down.return_value = gesture
+            self.step(3)
+            self.game.nav_down.return_value = False
+            self.step()
+        self.game.stacks = 0
+        self.step(8)
+        self.assertEqual(self.saved(), [("Stash open",3), ("After dump",0)])
+        self.assertEqual(set(self.game.boxes), {header_box(self.game.token), grid_box(self.game.token)})
+        self.game.nav_down.assert_not_called()
+        self.assertFalse(any(scan.get("tab") for scan in self.data.read("scans", [])))
+        self.assertFalse((self.data.folder / "stash").exists())
 
     def test_open_unload_settle_and_reopen(self):
         self.step(5)
@@ -151,6 +169,7 @@ class StashWatchTests(unittest.TestCase):
     def test_f8_is_independent_and_alt_tab_uses_cached_grid_only(self):
         self.game.stash = self.game.force = True
         self.step()
+        self.assertEqual(self.game.boxes, [(0, 0, 668, 825)])
         self.game.force = False
         self.step(4)
         self.game.stacks = 0
@@ -159,25 +178,90 @@ class StashWatchTests(unittest.TestCase):
         self.game.focused = False
         self.step(10)
         self.assertIsNone(self.live._watch.pending)
-        opened, manual, unloaded = self.data.read("scans", [])
+        manual, opened, unloaded = self.data.read("scans", [])
         self.assertEqual(opened["method"], "Stash open")
         self.assertEqual(manual["method"], "F8")
         self.assertNotIn("inventory", manual)
         self.assertEqual(unloaded["method"], "After dump")
         self.assertEqual(unloaded["inventory"]["items"], [])
 
-    def test_no_automatic_scans_during_sync_or_after_disable(self):
+    def test_sync_start_and_cancel_leave_inventory_jobs_and_pending_dump_intact(self):
+        self.game.stash = True
+        self.step(process=False)
+        self.live.sync({"action":"start", "targets":["currency"]})
+        self.step(4)
+        self.assertEqual(self.saved(), [("Stash open",3)])
+        self.assertEqual(self.live.status()["sync"]["completed"], [])
+        self.game.stacks = 0
+        self.step(2)
+        self.live.sync({"action":"cancel"})
+        self.step(8)
+        self.assertTrue(self.live.status()["auto"])
+        self.assertEqual(self.saved(), [("Stash open",3), ("After dump",0)])
+
+    def test_f8_completes_sync_without_resetting_the_inventory_baseline(self):
         self.game.stash = True
         self.live.sync({"action":"start", "targets":["currency"]})
+        self.game.nav_down.return_value = True
         self.step(8)
-        self.assertEqual(self.saved(), [])
-        self.live.sync({"action":"cancel"})
+        self.assertEqual(self.saved(), [("Stash open",3)])
+        self.assertEqual(self.live.status()["sync"]["completed"], [])
+        self.game.force = True
+        self.step()
+        self.game.force = False
+        self.assertEqual(self.live.status()["sync"]["phase"], "done")
+        self.assertTrue(self.live.status()["auto"])
+        manual = self.data.read("stash/currency", {})
+        self.assertEqual(manual["method"], "F8")
+        self.game.stacks = 0
+        self.step(8)
+        self.assertEqual(self.data.read("stash/currency", {}), manual)
+        scans = self.data.read("scans", [])
+        self.assertEqual([s["method"] for s in scans], ["Stash open", "F8", "After dump"])
+        self.assertNotIn("inventory", scans[1])
+        self.assertEqual([s["tab"] for s in (scans[0], scans[2])], [None, None])
+        regions = [b for b in self.game.boxes if b not in (header_box(self.game.token), grid_box(self.game.token))]
+        self.assertEqual(regions, [(0, 0, 668, 825)])
+
+    def test_disable_discards_pending_dump(self):
+        self.game.stash = True
         self.step()
         self.game.stacks = 0
         self.step(3)
         self.live.set_auto(False)
         self.step(10)
         self.assertEqual(self.saved(), [("Stash open",3)])
+
+    def test_departure_cancels_queued_and_in_flight_inventory_scans(self):
+        self.game.stash = True
+        self.step(process=False)
+        self.log.hideout.return_value = False
+        self.step()
+        self.assertEqual(self.live.scanner.calls, 0)
+        self.log.hideout.return_value = True
+        scan = self.live.scanner.scan_inventory
+        def leaving(frame):
+            self.log.hideout.return_value = False
+            return scan(frame)
+        self.live.scanner.scan_inventory = leaving
+        self.step()
+        self.assertEqual(self.live.scanner.calls, 1)
+        self.assertFalse(self.live.status()["scanning"])
+        self.assertNotEqual(self.live.status()["state"], "reading")
+        self.assertEqual(self.saved(), [])
+
+    def test_disable_and_reenable_cancels_an_inventory_read_in_progress(self):
+        scan = self.live.scanner.scan_inventory
+        def while_scanning(frame):
+            self.live.set_auto(False)
+            self.live.set_auto(True)
+            return scan(frame)
+        self.game.stash = True
+        self.live.scanner.scan_inventory = while_scanning
+        self.step()
+        self.assertEqual(self.live.scanner.calls, 1)
+        self.assertEqual(self.live.status()["count"], 0)
+        self.assertEqual(self.saved(), [])
 
     def test_leaving_hideout_discards_unsaved_grid_and_resets_stash(self):
         self.game.stash = True
@@ -213,7 +297,10 @@ class StashWatchTests(unittest.TestCase):
         self.game.stash = True
         self.step()
         self.live.sync({"action":"start", "targets":["currency", "runes"]})
+        self.game.force = True
         self.step()
+        self.game.force = False
+        self.assertEqual(self.live.status()["sync"]["completed"], ["currency"])
         self.log.hideout.return_value = None
         self.step()
         self.assertEqual(self.live.status()["sync"]["phase"], "active")
@@ -224,7 +311,22 @@ class StashWatchTests(unittest.TestCase):
         self.log.hideout.return_value = True
         self.game.stacks = 2
         self.step(5)
-        self.assertEqual(self.saved(), [("Stash open",3),("Stash open",2)])
+        opened, manual, returned = self.data.read("scans", [])
+        self.assertEqual([s["method"] for s in (opened, manual, returned)], ["Stash open", "F8", "Stash open"])
+        self.assertEqual(self.data.read("stash/currency", {})["scan_id"], manual["id"])
+        self.assertEqual(len(returned["inventory"]["items"]), 2)
+
+    def test_failed_inventory_read_retries_without_scanning_a_tab(self):
+        scan = self.live.scanner.scan_inventory
+        self.live.scanner.scan_inventory = Mock(side_effect=ValueError())
+        self.game.stash = True
+        self.step()
+        self.assertEqual(self.live.status()["state"], "error")
+        self.assertEqual(self.saved(), [])
+        self.live.scanner.scan_inventory = scan
+        self.step(4)
+        self.assertEqual(self.saved(), [("Stash open",3)])
+        self.assertEqual(set(self.game.boxes), {header_box(self.game.token), grid_box(self.game.token)})
 
     def test_scan_log_retains_status_on_focus_loss(self):
         self.game.stash, self.game.visible_grid = True, False
@@ -246,7 +348,7 @@ class StashWatchTests(unittest.TestCase):
         self.data.put("prices", {"chaos":0.1})
         start = datetime(2026, 1, 5, 12, 0, 0).astimezone(timezone.utc)
         tracker.since = start.isoformat()
-        scan = self.live.scanner.scan
+        scan = self.live.scanner.scan_inventory
         def transition(area, seed, second):
             stamp = (start + timedelta(seconds=second)).astimezone().strftime("%Y/%m/%d %H:%M:%S")
             with path.open("a") as out:
@@ -262,7 +364,7 @@ class StashWatchTests(unittest.TestCase):
             transition("HideoutCanal", 1, time+130)
             self.assertTrue(self.live.status()["scanning"])
             when = start + timedelta(seconds=time + (350 if n == 3 else 140))
-            self.live.scanner.scan = lambda frame: dict(scan(frame), when=when.isoformat())
+            self.live.scanner.scan_inventory = lambda frame: dict(scan(frame), when=when.isoformat())
             self.game.stash, self.game.stacks = True, n
             self.step(6)
             self.game.stacks = 0

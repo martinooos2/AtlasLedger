@@ -159,6 +159,7 @@ dialog h2{font-size:20px}
 #wealthSetup p,#wealthLive p{margin-top:10px}
 #wealthSetup .line,#wealthName,#wealthLive h2,#wealthPanels,.wealthInfo{min-width:0;max-width:100%;overflow-wrap:anywhere}
 #wealthName{width:242px}
+dialog:has(#confirmWealthEnd){width:min(480px,96vw)}
 .wealthStats{margin:18px 0 8px;gap:14px}
 #wealthLive .scroll,#body .wealthInfo~.scroll{margin-top:16px}
 .farmHistory{border-top:1px solid var(--edge);margin-top:30px;padding-top:24px}

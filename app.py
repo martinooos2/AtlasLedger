@@ -184,14 +184,18 @@ class Handler(BaseHTTPRequestHandler):
                 source = None if path == "/api/import" else path[10:]
                 if source is not None and source not in SOURCES:
                     raise ValueError("Unsupported panel.")
-                result = self.server.scanner.scan(raw, source)
                 if source is None:
+                    # Import scans and Watch folder share this route. Only an
+                    # in-game F8 press can write a new stash balance.
+                    result = self.server.scanner.scan_inventory(raw)
                     modified = self.headers.get("X-Atlas-Modified", "")
                     if modified.isascii() and modified.isdecimal() and len(modified) <= 13:
                         seconds = int(modified) / 1000
                         if 0 < seconds <= datetime.now(timezone.utc).timestamp():
                             result["file_modified"] = datetime.fromtimestamp(seconds, timezone.utc).isoformat()
                     self.server.data.append(result)
+                else:
+                    result = self.server.scanner.scan(raw, source)
                 return self.send(result)
             payload = json.loads(raw)
             if path == "/api/sync":

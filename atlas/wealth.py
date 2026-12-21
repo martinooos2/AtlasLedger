@@ -295,8 +295,13 @@ class WealthSessions:
                     panels = _panels(self.data.read("scans", []))
                     record = _comparison(self.data, baseline, panels)
                     if len(record["stale"]) == len(record["before"]):
-                        raise ValueError("Take a new scan before saving the session.")
-                    if record["stale"] and payload.get("allow_partial") is not True:
+                        if payload.get("allow_no_scan") is not True:
+                            raise ValueError("Take a new scan or confirm saving without a closing scan.")
+                        # No closing observation is different from measuring zero gain.
+                        # Keep the opening snapshot, its total and the elapsed time.
+                        record.update(after={}, items=[], after_div=None, change_div=None,
+                                      after_unpriced=None, change_unpriced=None, unresolved_after=None)
+                    elif record["stale"] and payload.get("allow_partial") is not True:
                         raise ValueError("Refresh the remaining tabs or confirm an incomplete comparison.")
                     self.archive.put(str(UUID(record["id"])), record)
                 self.data.put("active_session", None)

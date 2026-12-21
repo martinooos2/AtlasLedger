@@ -269,6 +269,42 @@ class WealthSessionTests(unittest.TestCase):
             self.wealth.action({"action": "finish", "id": key})
         self.assertEqual(self.wealth.state()["active"]["id"], key)
         self.assertTrue(self.finish(key, partial=True)["change_partial"])
+        following = self.start()
+        self.assertNotEqual(following, key)
+        state = self.wealth.state()
+        self.assertEqual(state["active"]["before_div"], 13)
+        self.assertEqual(state["sessions"][0]["id"], key)
+
+    def test_opening_only_requires_confirmation_and_preserves_history_on_restart(self):
+        self.data.append(capture([stack(2)], [stack(10)]))
+        key = self.start()
+        finish = dict(action="finish", id=key)
+        for extra in ({}, {"allow_partial": True}, {"allow_no_scan": "true"}):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                self.wealth.action(dict(finish, **extra))
+        self.assertEqual(self.wealth.state()["active"]["id"], key)
+        self.assertIsNone(self.wealth.action(dict(finish, allow_no_scan=True))["active"])
+        self.wealth = WealthSessions(LocalData(self.folder))
+        saved, = self.wealth.state()["sessions"]
+        self.assertEqual(saved["id"], key)
+        self.assertEqual(saved["before_div"], 12)
+        self.assertTrue(saved["change_partial"])
+        self.assertIsNone(saved["after_div"])
+        self.assertIsNone(saved["change_div"])
+        self.assertEqual(saved["after"], {})
+        self.assertEqual(saved["items"], [])
+        self.assertNotEqual(self.start(), key)
+
+    def test_f8_purchase_between_maps_does_not_change_loot_or_inventory_baseline(self):
+        self.data.append(dict(capture([slot(1)]), method="Stash open"))
+        self.data.append(dict(capture([]), method="After dump"))
+        purchase = dict(capture([], [stack(1000)]), method="F8")
+        del purchase["inventory"]
+        self.data.append(purchase)
+        self.data.append(dict(capture([slot(2)]), method="Stash open"))
+        maps = [r for r in self.wealth.state()["scans"] if r["map_loot"]]
+        self.assertEqual([r["inventory_div"] for r in maps], [2, 1])
+        self.assertEqual(self.data.read("stash/currency", {})["scan_id"], purchase["id"])
 
     def test_stale_buttons_cannot_finish_or_cancel_another_session(self):
         self.data.append(capture([], [stack(10)]))

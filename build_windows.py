@@ -16,7 +16,7 @@ BUILD = ROOT / "build" / "portable"
 NAME = "Atlas Ledger"
 EXAMPLES = ("calibration", "loot_test", "grotto_test", "fortress_test",
             "mire_test", "crop_test", "market", "tabs")
-GUIDE = """Atlas Ledger 0.18   |   Windows
+GUIDE = """Atlas Ledger 0.19   |   Windows
 
 Open and exit
 
@@ -43,11 +43,12 @@ Set up your stash
 1. Open PoE 2 in windowed or borderless mode, at least 720 pixels high.
    Enter your hideout, clear the stash search and move off items.
 2. Use Stash > Sync, pick your affinity tabs, then choose Start sync.
-   Click each tab yourself in PoE 2 or tap Left or Right. Wait about a
-   second per tab. F8 refreshes just the visible stash tab. The game
-   also receives F8. Check the Syncing counter for missed tabs.
-3. Done syncing means every chosen layout was read. The setup checklist
-   pauses inventory tracking and restores Auto-scan when finished.
+   Open each selected tab or page in PoE 2 and press F8 on each one.
+   F8 reads only the visible stash tab, even with Auto-scan off. The game
+   also receives F8. Switching tabs alone never triggers a scan.
+3. Check the F8 checklist for missed tabs. Done syncing means every
+   chosen layout has a fresh reading. Sync is a checklist. It leaves
+   Auto-scan and inventory tracking unchanged.
 4. Stash > Scan log lists each capture. Currency, Fragments, Abyss, Delirium,
    Ritual, all five RUNE pages, GEM, Essences, Breach and Expedition have values.
    Standard, Quad and Tablets show layout estimates only.
@@ -61,8 +62,9 @@ status, minimum total in div and Group by tab. Click prices to override
 unit rates. Check item rows to change the selected total.
 
 The … menu at the end of the toolbar includes Import scans, Watch folder,
-Export selected CSV and Use saved prices. Sell prepares a local list
-you can copy or download. Nothing is posted to the game.
+Export selected CSV and Use saved prices. Imports and Watch folder record
+inventory only. Sell prepares a local list you can copy or download.
+Nothing is posted to the game.
 
 Choose Fragments in Sync, then open the Fragments page inside your fragment
 tab. F8 scans just the visible stash. Stash > Tabs > Fragments shows its
@@ -71,10 +73,11 @@ poe.ninja quotes for both tabs. The Tablets and Trials pages are
 separate. Refresh both tabs after transferring a stack between them.
 
 Add Breach and Expedition to your Sync checklist. Open Breach > Catalysts
-for regular and refined catalysts and the three slots above them. Wombgifts
-are excluded. Open Expedition to scan Verisium, alloys, crests, Fluxes,
-Sagas, Triskelions and the logbook slot. Use Stash > … > Refresh Expedition
-prices to check league prices. You can price unquoted Sagas manually.
+and press F8 for regular and refined catalysts and the three slots above
+them. Wombgifts are excluded. Open Expedition and press F8 for Verisium,
+alloys, crests, Fluxes, Sagas, Triskelions and the logbook slot. Use Stash
+> … > Refresh Expedition prices to check league prices. You can price
+unquoted Sagas manually.
 
 Open the Abyss tab in game and press F8 for a stash-only scan. If you have
 a saved Sync checklist, select Abyss there to include it. Choose Abyss
@@ -89,7 +92,7 @@ Manual item prices override this cutoff. Items without a quote can be
 priced by hand.
 
 In Sync, check RUNE > All five pages. In your hideout open the socketable
-tab, click the five icons from left to right and pause a second on each.
+tab, click the five icons from left to right and press F8 on each page.
 These are Runes, Kalguuran Runes, Soul Cores, Idols and Ancient Augments.
 Click RUNE in Stash > Tabs for their combined value or pick one page.
 F8 updates only the visible page. An empty page clears its own balance.
@@ -105,11 +108,10 @@ Track map loot automatically
 
 Auto-scan remembers your choice in Stash or the tray menu. Active means
 PoE 2 has focus and Client.txt confirms your hideout. It checks the
-English Stash title up to four times per second. Paused means automatic
-screen reads have stopped, including tab changes during Sync. This happens
-when you leave, switch windows or the game log cannot confirm your area.
-Return to your hideout to resume. F8 still works manually. After each map,
-open the stash with inventory visible. Deposit your loot and leave the
+English Stash title up to four times per second. Automatic inventory reads
+pause when you leave, switch windows or the log cannot confirm your area.
+After each map, open the stash with your inventory visible. Auto-scan
+reads only your inventory on opening. Deposit your loot and leave the
 stash open about a second. The app saves the remaining inventory for
 comparison on your next visit. Closing too quickly can miss a change.
 
@@ -122,7 +124,8 @@ session or F8 is needed. Opening the stash triggers the inventory scan.
 Each stack counts once when first seen. Only increases count in the same
 slot. Deposits add nothing. Moving items between slots can make them look new.
 For GEM, choose Gem Level sorting and scroll to the top. Clear filters or
-select Uncut. Only level 20 Uncut Skill and Spirit Gems (XX) count.
+select Uncut, then press F8. Only level 20 Uncut Skill and Spirit Gems
+(XX) count.
 Choose Stash > … > Refresh GEM + Conquerors prices to update sell estimates
 from poe.ninja and the PoE2Economy estimate for Mark of Silas. Verify
 low-volume prices before selling. Manual prices take priority.
@@ -151,7 +154,7 @@ Tracking settings controls the idle timeout (10 minutes initially) and
 supplies to exclude. Scroll of Wisdom and Omen of Amelioration are excluded
 from map loot by default. Active time excludes hideout time and pauses after
 the Windows idle threshold. Without a readable log, timing is estimated.
-Auto-scan controls panel readings. Exit stops both scanning and map timing.
+Auto-scan controls inventory reads. Exit stops both scanning and map timing.
 
 Review matches shows uncertain slots, icon similarity and counts to check.
 Save corrects one slot. Teach also remembers the icon from a new scan.
@@ -161,12 +164,17 @@ as text. No game screenshots or chat are stored.
 
 Measure a wealth session
 
-Scan your inventory and all supported stash tabs before starting a wealth
-session in Sessions. Rescan the same panels before finishing. Moving items
-between refreshed panels cancels out. A new tab has no starting balance and
-is excluded. Check partial results for missing prices or incomplete scans.
-Sessions lists Wealth sessions and Farming runs separately. Choose View
-snapshots to return to individual readings.
+Open the stash with Auto-scan enabled for an inventory reading. Press F8 on
+each stash tab you want to measure. Choose Sessions > Start session.
+Repeat those scans at the end. Wealth includes manual stash readings.
+Map loot uses inventory only. Tabs first scanned during the session have
+no opening balance and stay outside the comparison.
+
+Click Save & end session. If some readings are missing, rescan or confirm
+a partial comparison. If no starting location was scanned again, you can
+confirm saving just the opening balance and duration. Wealth change and
+hourly rate stay unavailable. Click Start session to begin another one
+immediately. Discard drops the active comparison without saving it.
 
 Move the entire folder together and keep it writable. Exit before backing up
 local. The local folder includes scans.json, snapshots.json, tab_colors.json,

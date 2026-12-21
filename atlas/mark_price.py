@@ -44,7 +44,7 @@ def parse_mark(html):
 
 def fetch_mark():
     limit = 1024 * 1024
-    with urlopen(Request(URL, headers={"User-Agent": "AtlasLedger/0.18"}), timeout=10) as response:
+    with urlopen(Request(URL, headers={"User-Agent": "AtlasLedger/0.19"}), timeout=10) as response:
         body = response.read(limit + 1)
     if len(body) > limit:
         raise ValueError("Oversized currency table.")

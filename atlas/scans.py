@@ -94,11 +94,24 @@ class Scanner:
             return dict(id=str(uuid4()), when=datetime.now(timezone.utc).isoformat(),
                         tab=tab, elapsed_ms=round((perf_counter()-started)*1000, 2))
 
-    def scan(self, raw: bytes | Image.Image, source=None):
+    def _inventory(self, raw):
+        inv = self.reader.read(raw, learning=self.learning)
+        inv.update(kind="inventory", name="Inventory", detail="Character inventory")
+        return inv
+
+    def scan_inventory(self, raw: bytes | Image.Image):
+        """Record inventory without detecting or reading any visible stash tab."""
         with self.lock:
             started = perf_counter()
-            inv = self.reader.read(raw, learning=self.learning)
-            inv.update(kind="inventory", name="Inventory", detail="Character inventory")
+            inv = self._inventory(raw)
+            return dict(id=str(uuid4()), when=datetime.now(timezone.utc).isoformat(),
+                        inventory=inv, tab=None, elapsed_ms=round((perf_counter()-started)*1000, 2))
+
+    def scan(self, raw: bytes | Image.Image, source=None):
+        """Read a chosen Farming panel or prepare an offline calibration example."""
+        with self.lock:
+            started = perf_counter()
+            inv = self._inventory(raw)
             if source == "inventory":
                 return inv
             # A border around a cropped inventory is not a second panel.
