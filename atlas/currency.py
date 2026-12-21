@@ -6,6 +6,7 @@ from time import perf_counter
 from .conquerors import BLOODVIALS, verify_vial
 from .fragments import _stack
 from .reader import GEM_IDS, Reader, _bgr, _gem_match, open_frame
+from .special import _MIN_COUNTER_HEIGHT, _slot_layout
 from vendor.truediv.roman import read_level
 import cv2
 import numpy as np
@@ -16,7 +17,6 @@ from PIL import Image
 # reference coordinate system scale with the client height, not its width.
 _HEIGHT = 1440
 _WIDTH = 886
-_PANEL = (20, 212, 848, 848)
 _MISSING = (
     "Could not locate the currency stash. Open the currency tab on the left, "
     "move the cursor away and capture the entire game window at its original size."
@@ -54,17 +54,6 @@ def _rect(left, top, width, height, scale):
     }
 
 
-def _rim(gray, x, y):
-    """Look for long lines of contrast at the metal rim of one slot."""
-    edges = 0
-    for axis, pos, center in ((gray, y, x), (gray.T, x, y)):
-        for offset in (-36, 36):
-            line = pos + offset
-            strip = axis[line - 5:line + 6, center - 19:center + 19]
-            edges += int(np.ptp(strip.mean(axis=1)) >= 25)
-    return edges >= 3
-
-
 def _panel(raw):
     with open_frame(raw) as img:
         w, h = img.size
@@ -76,10 +65,8 @@ def _panel(raw):
         method = cv2.INTER_AREA if h > _HEIGHT else cv2.INTER_LINEAR
         panel = cv2.resize(panel, (_WIDTH, _HEIGHT), interpolation=method)
     gray = cv2.cvtColor(panel, cv2.COLOR_BGR2GRAY)
-    rims = [_rim(gray, x, y) for x, y, _ in _SLOTS]
-    if sum(rims) < len(_SLOTS) * 0.8:
-        raise ValueError(_MISSING)
-    return panel, w, h, rims
+    offset, rims = _slot_layout(gray, [(x, y, 36) for x, y, _ in _SLOTS], _MISSING, contrast=25)
+    return panel, w, h, offset, rims
 
 
 def _counter(engine, tile, scale):
@@ -114,10 +101,11 @@ def read_currency(reader: Reader, raw: bytes | Image.Image) -> dict:
     start = perf_counter()
     items = []
     with reader._lock:
-        panel, w, h, rims = _panel(raw)
+        panel, w, h, offset, rims = _panel(raw)
         scale = h / _HEIGHT
         engine = reader._reader
-        for index, (x, y, expected) in enumerate(_SLOTS):
+        for index, (x, base, expected) in enumerate(_SLOTS):
+            y = base + offset
             tile = panel[y - 35:y + 35, x - 35:x + 35]
             # Empty slots may show a dark, ghosted icon. Occupied slots
             # display a light counter even when there is just one item.
@@ -150,6 +138,13 @@ def read_currency(reader: Reader, raw: bytes | Image.Image) -> dict:
             # the count even if the art is absent from the local catalogue.
             read_count = confident or (flex >= 0 and rims[index] and has_counter)
             quantity = _counter(engine, tile, scale) if read_count else None
+            if (quantity is None and confident and expected and score >= .90
+                    and _MIN_COUNTER_HEIGHT <= h < _HEIGHT):
+                # Thin strokes on scaled fixed slots can disappear under the
+                # standard masks. Require the raw digits and two lighter masks.
+                retry = _stack(engine, tile, h, require_agreement=True)
+                if retry is not None and 1 < retry <= 9999:
+                    quantity = retry
             if flex >= 0 and confident and quantity is None and h < _HEIGHT:
                 # Downsampling can erase thin strokes. Retry short counts
                 # with contrast-adjusted masks. Split strokes can add a
@@ -173,5 +168,5 @@ def read_currency(reader: Reader, raw: bytes | Image.Image) -> dict:
                 items[-1]["review_reason"] = f"Flexible row {flex // 7 + 1}, slot {flex % 7 + 1}"
     return {
         "width": w, "height": h, "elapsed_ms": round((perf_counter() - start) * 1000, 2),
-        "validated": h == _HEIGHT, "rect": _rect(*_PANEL, scale), "items": items,
+        "validated": h == _HEIGHT, "rect": _rect(20, 212 + offset, 848, 848, scale), "items": items,
     }

@@ -22,7 +22,7 @@ from atlas.scans import LocalData, Scanner
 from atlas import review_images
 from atlas.snapshots import Snapshots
 from atlas.socket_prices import (ABYSS_ITEMS, market_data, refresh as refresh_sockets, refresh_abyss,
-                                 refresh_drops, refresh_expedition, refresh_fragments)
+                                 refresh_drops, refresh_essences, refresh_expedition, refresh_fragments)
 from atlas.tracking import Tracking
 from atlas.learning import ItemLearning
 from atlas.library import MAX_LIBRARY_BYTES
@@ -44,6 +44,7 @@ for asset in ("dashboard.js", "dashboard.css", "chart.js", "chart.css", "exports
     MEDIA["/" + asset] = asset
 SOURCES = frozenset(ITEM_PANELS)
 PRICE_REFRESH = {"/api/socket-prices": refresh_sockets, "/api/abyss-prices": refresh_abyss,
+                 "/api/essence-prices": refresh_essences,
                  "/api/drop-prices": refresh_drops,
                  "/api/fragment-prices": refresh_fragments, "/api/expedition-prices": refresh_expedition}
 

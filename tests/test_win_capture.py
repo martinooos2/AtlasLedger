@@ -60,6 +60,8 @@ class GameWindowTests(unittest.TestCase):
         api.MonitorFromPoint.return_value = 1
         api.GetDC.return_value = 30
         api.GetClipBox.side_effect = clip
+        api.SaveDC.return_value = 1
+        api.IntersectClipRect.return_value = 3
         api.CreateCompatibleDC.return_value = 31
         api.CreateDIBSection.side_effect = bitmap
         api.SelectObject.return_value = 33
@@ -129,7 +131,7 @@ class GameWindowTests(unittest.TestCase):
 
     def test_focus_changes_while_grabbing(self):
         self.api.GetForegroundWindow.side_effect = [71, 71, 71, 71, 0]
-        with self.assertRaises(wc.CaptureError):
+        with self.assertRaisesRegex(wc.CaptureError, "lost focus"):
             self.game.grab(self.token, (0, 0, 100, 100))
         self.api.ReleaseDC.assert_called_once_with(None, 30)
 
@@ -138,7 +140,7 @@ class GameWindowTests(unittest.TestCase):
         with self.assertRaises(wc.CaptureError):
             self.game.grab(self.token, (51, 72, 81, 92))
         self.api.WindowFromPoint.return_value = 84
-        with self.assertRaises(wc.CaptureError):
+        with self.assertRaisesRegex(wc.CaptureError, "overlays"):
             self.game.grab(self.token, (51, 72, 81, 92))
         self.api.GetDC.assert_called_once_with(None)
         self.api.BitBlt.assert_called_once_with(31, 0, 0, 30, 20, 30, -1869, 102, 0x40CC0020)
@@ -172,9 +174,46 @@ class GameWindowTests(unittest.TestCase):
     def test_display_region_rejected_if_covered_during_read(self):
         self.api.WindowFromPoint.side_effect = [71]*9 + [84]
         with patch.object(wc, "_read_client") as read:
-            with self.assertRaises(wc.CaptureError):
+            with self.assertRaisesRegex(wc.CaptureError, "overlays"):
                 self.game.grab(self.token, (51, 72, 81, 92))
             read.return_value.close.assert_called_once()
+
+    def test_offset_monitor_accepts_only_the_full_visible_scan_box(self):
+        def clip(source, ref):
+            if not self.api.IntersectClipRect.called:
+                return 3
+            ref._obj.left, ref._obj.top = -1920, 30
+            ref._obj.right, ref._obj.bottom = -1252, 855
+            return 2
+
+        self.api.GetClipBox.side_effect = clip
+        with self.game.grab(self.token, (0, 0, 668, 825)) as image:
+            self.assertEqual(image.size, (668, 825))
+        self.api.IntersectClipRect.assert_called_once_with(30, -1920, 30, -1252, 855)
+        self.api.BitBlt.assert_called_once_with(31, 0, 0, 668, 825, 30, -1920, 30, 0x40CC0020)
+        self.assertEqual(self.api.WindowFromPoint.call_count, 18)
+        self.api.RestoreDC.assert_called_once_with(30, 1)
+        self.api.ReleaseDC.assert_called_once_with(None, 30)
+
+    def test_incomplete_or_failed_intersection_never_copies_pixels(self):
+        for saved, result, region, left in ((0, 2, 2, -1920), (1, 0, 2, -1920), (1, 1, 2, -1920),
+                                            (1, 3, 3, -1920), (1, 2, 2, -1919)):
+            with self.subTest(saved=saved, result=result, region=region, left=left):
+                self.api.reset_mock()
+                self.api.SaveDC.return_value = saved
+                self.api.IntersectClipRect.return_value = result
+
+                def clip(source, ref):
+                    ref._obj.left, ref._obj.top = left, 30
+                    ref._obj.right, ref._obj.bottom = -1252, 855
+                    return region if self.api.IntersectClipRect.called else 3
+
+                self.api.GetClipBox.side_effect = clip
+                with self.assertRaisesRegex(wc.CaptureError, "one monitor"):
+                    self.game.grab(self.token, (0, 0, 668, 825))
+                self.api.BitBlt.assert_not_called()
+                self.assertEqual(self.api.RestoreDC.call_count, saved)
+                self.api.ReleaseDC.assert_called_once_with(None, 30)
 
     def test_clipped_or_black_frames_and_failed_copy(self):
         with patch.object(self.api, "GetClipBox", return_value=3):  # complex clipping region
@@ -226,3 +265,15 @@ class MemoryBitmapTests(unittest.TestCase):
         self.assertEqual(result.size, (15, 25))
         self.assertEqual(result.getpixel((0, 0)), (2, 45, 91))
         self.assertEqual(result.getpixel((1, 1)), (3, 2, 1))
+
+        # A hole elsewhere in the source is harmless, but a hole inside
+        # the requested pixels must still fail, even with a full bounding box.
+        exclude = ct.WinDLL("gdi32").ExcludeClipRect
+        exclude.argtypes = [wc.wt.HDC, ct.c_int, ct.c_int, ct.c_int, ct.c_int]
+        self.assertEqual(exclude(dc, 50, 20, 60, 30), 3)
+        with wc._read_client(api, None, 10, 30, 25, 55) as image:
+            self.assertEqual(image.getpixel((0, 0)), (2, 45, 91))
+        self.assertEqual(api.GetClipBox(dc, ct.byref(wc.wt.RECT())), 3)
+        self.assertEqual(exclude(dc, 13, 36, 16, 40), 3)
+        with self.assertRaisesRegex(wc.CaptureError, "one monitor"):
+            wc._read_client(api, None, 10, 30, 25, 55)

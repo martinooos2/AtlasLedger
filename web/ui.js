@@ -42,7 +42,7 @@ function marketLabel() {
   if (!db.market) return 'Manual';
   const stamp = time => time?.replace('T',' ').replace(/(:00)?Z$/,' UTC');
   const {provider,title,as_of,forgemarks_as_of:forge,sockets}=db.market;
-  const tabs=['abyss','fragments','expedition'].filter(k=>db.market[k]).map(k=>{
+  const tabs=['abyss','fragments','expedition','essence'].filter(k=>db.market[k]).map(k=>{
     const name=k==='fragments'&&db.market.breach?'Fragments + Breach':labels[k];
     return name+' · poe.ninja · '+stamp(db.market[k].as_of);
   });
@@ -56,7 +56,7 @@ function marketLabel() {
   return [provider,title||sockets?.league,stamp(as_of),forge&&'Forgemarks '+stamp(forge),socketLabel,jewel,...tabs].filter(Boolean).join(' · ');
 }
 function setRefreshing(disabled) {
-  for(const button of $$('#refresh,#refreshSockets,#refreshAbyss,#refreshDrops,#refreshFragments,#refreshExpedition'))button.disabled=disabled;
+  for(const button of $$('#refresh,#refreshSockets,#refreshAbyss,#refreshDrops,#refreshFragments,#refreshExpedition,#refreshEssence'))button.disabled=disabled;
 }
 async function refreshPrices(button,key,endpoint) {
   const label=button.textContent, name=key==='drops'?'GEM + Conquerors':key==='fragments'?'Fragments + Breach':labels[key]||'socket and jewel';
@@ -851,6 +851,7 @@ function wire() {
   $('#refreshFragments').onclick=e=>refreshPrices(e.currentTarget,'fragments','fragment-prices');
   $('#refreshDrops').onclick=e=>refreshPrices(e.currentTarget,'drops','drop-prices');
   $('#refreshExpedition').onclick=e=>refreshPrices(e.currentTarget,'expedition','expedition-prices');
+  $('#refreshEssence').onclick=e=>refreshPrices(e.currentTarget,'essence','essence-prices');
   $('#tracking').onclick=openTracking;
   $('#reviewMatches').onclick=()=>openReview();
   $('#exitApp').hidden=!db.desktop;
@@ -926,7 +927,7 @@ function wire() {
     '<p>Click a tab to show just that tab. Use checkboxes to combine tabs. Click a price to set a div override. The graph values captured quantities at the selected rates. Earlier totals can be lower if some tabs had not yet been scanned. One Divine Orb always counts as 1 div. If 50 Chaos buy 1 div, for example, enter 0.02 for each Chaos. The saved market snapshot has a fixed date and does not update automatically. Refresh both sides of any transfer or deselect one to avoid counting moved items twice.</p>'+
     '<p>For <b>GEM</b>, sort by <b>Gem Level</b> and scroll to the top. Clear the filters or select <b>Uncut</b>. Only visible level 20 (XX) Uncut Skill and Spirit Gems count. Use <b>Stash → … → Refresh GEM + Conquerors prices</b> for both gem types, Sanguar materials, Bloodvials, signets and other Conqueror drops.</p>'+
     '<p>Press F8 on each of the <b>Fragments</b>, <b>Breach</b> and <b>Expedition</b> tabs you want to scan. In Fragments, open the <b>Fragments</b> page. Tablets and Trials are excluded. In Breach, open <b>Catalysts</b>. This includes regular and refined catalysts and the three slots above them. Wombgifts are excluded.</p>'+
-    '<p>Under <b>Stash → …</b>, choose <b>Refresh Fragments + Breach prices</b> to update both tabs together. Choose <b>Refresh Expedition prices</b> for Expedition and Verisium items.</p>'+
+    '<p>Under <b>Stash → …</b>, choose <b>Refresh Fragments + Breach prices</b> to update both tabs together. Choose <b>Refresh Expedition prices</b> for Expedition and Verisium items. Choose <b>Refresh Essence prices</b> to update existing readings. If Quantity says Review, confirm the stack count to include its value.</p>'+
     '<p>Choose <b>Stash → … → Refresh Abyss prices</b> to check prices for bones, omens and Kulemak’s Invitation. Open your Abyss tab and press F8 to update the quantities. Click an unpriced item’s price cell to set a manual value.</p>'+
     '<p>In <b>Sync</b>, select <b>RUNE · All five pages</b>. Open each page in PoE 2 and press F8 on each one. In <b>Stash → Tabs</b>, click RUNE for the combined balance or a page name to see just that page. Scanning an empty page clears only that page.</p>'+
     '<p>Choose <b>Stash → … → Refresh socket &amp; jewel prices</b> to update quotes. '+esc(heartHint)+' Enable <b>Use saved prices</b> to apply them. Each socketable stack needs to be worth at least 3 Chaos before grouping. Smaller stacks stay visible in Tabs for price overrides and are excluded from totals, sales and exports. A manual item price includes every stack of that item.</p>'+

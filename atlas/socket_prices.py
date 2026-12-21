@@ -16,10 +16,15 @@ from .conquerors import CONQUEROR_IDS, SIGNETS
 from .fragments import BREACH_ROWS, EXPEDITION_ROWS, ROWS as _FRAGMENT_ROWS
 from .mark_price import MARK, fetch_mark
 from .reader import GEM_IDS
+from .special import _slots
 
 
 LEAGUE = "Conquerors of Wraeclast"
 GROUPS = ("Runes", "SoulCores", "Idols")
+ESSENCE_GROUPS = ("Essences",)
+ESSENCE_ITEMS = {key: "Essences" for _, _, _, key in _slots("essence") if key}
+ESSENCE_ITEMS.update({"essence-of-" + name: "Essences" for name in
+                      ("delirium", "horror", "hysteria", "insanity", "the-abyss", "the-breach")})
 DROP_GROUPS = ("UncutGems", "Forgemarks", "Fragments")
 DROP_ITEMS = {key: "UncutGems" for key in GEM_IDS} | {
     key: "Fragments" if key in SIGNETS else "Forgemarks" for key in CONQUEROR_IDS if key != MARK
@@ -59,7 +64,7 @@ def _positive(value):
 def _get(group):
     endpoint = JEWELS if group == "UniqueJewels" else ENDPOINT
     url = f"{endpoint}?league={quote(LEAGUE)}&type={group}"
-    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.22"})
+    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.22.1"})
     with urlopen(req, timeout=12) as res:
         body = res.read(_LIMIT + 1)
     if len(body) > _LIMIT:
@@ -179,6 +184,10 @@ def parse_expedition(sheets, catalog):
     return _stash_quotes(sheets, catalog, EXPEDITION_GROUPS, EXPEDITION_ITEMS)
 
 
+def parse_essences(sheets, catalog):
+    return _stash_quotes(sheets, catalog, ESSENCE_GROUPS, ESSENCE_ITEMS)
+
+
 def parse_drops(sheets, catalog):
     cache = _stash_quotes(sheets, catalog, DROP_GROUPS, DROP_ITEMS)
     if not set(GEM_IDS).issubset(cache["rates"]):
@@ -195,6 +204,7 @@ def market_data(data):
     for key, file, eligible in (("sockets", "socket_prices", None), ("abyss", "abyss_prices", ABYSS_ITEMS),
                                 ("fragments", "fragment_prices", FRAGMENT_AND_BREACH),
                                 ("expedition", "expedition_prices", EXPEDITION_ITEMS),
+                                ("essence", "essence_prices", ESSENCE_ITEMS),
                                 ("drops", "drop_prices", DROP_ITEMS)):
         cache = data.read(file, None)
         if not cache or cache.get("league") != LEAGUE:
@@ -237,6 +247,18 @@ def refresh_fragments(data, catalog):
 
 def refresh_expedition(data, catalog):
     return _refresh_stash(data, catalog, "expedition_prices", EXPEDITION_GROUPS, parse_expedition)
+
+
+def refresh_essences(data, catalog):
+    def parse(sheets, catalog):
+        fresh = parse_essences(sheets, catalog)
+        old = data.read("essence_prices", {})
+        if old.get("league") == LEAGUE:
+            known = old.get("rates", {}).keys() & ESSENCE_ITEMS.keys() & set(catalog)
+            if known - fresh["rates"].keys():
+                raise ValueError("Incomplete Essence price list.")
+        return fresh
+    return _refresh_stash(data, catalog, "essence_prices", ESSENCE_GROUPS, parse)
 
 
 def refresh_drops(data, catalog):

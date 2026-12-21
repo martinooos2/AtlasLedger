@@ -35,7 +35,9 @@ _SRCCOPY = 0x00CC0020
 _CAPTUREBLT = 0x40000000
 _QUERY_LIMITED_INFORMATION = 0x1000
 _CAPTURE_FAILED = "Could not read the PoE 2 window. Try windowed or borderless mode."
-_WINDOW_CHANGED = "Bring the full PoE 2 window to the foreground and try again."
+_WINDOW_CHANGED = "PoE 2 moved or lost focus. Click back into the game and try again."
+_WINDOW_COVERED = "Another window may be covering PoE 2. Move it or hide overlays and try again."
+_WINDOW_CLIPPED = "Windows could not show the full scan area. Keep PoE 2 on one monitor and try again."
 
 
 class _Win32:
@@ -67,6 +69,9 @@ class _Win32:
         bind(kernel, "QueryFullProcessImageNameW", wt.BOOL, wt.HANDLE, wt.DWORD, wt.LPWSTR, wt.LPDWORD)
         bind(kernel, "CloseHandle", wt.BOOL, wt.HANDLE)
         bind(gdi, "GetClipBox", ct.c_int, wt.HDC, wt.LPRECT)
+        bind(gdi, "SaveDC", ct.c_int, wt.HDC)
+        bind(gdi, "RestoreDC", wt.BOOL, wt.HDC, ct.c_int)
+        bind(gdi, "IntersectClipRect", ct.c_int, wt.HDC, ct.c_int, ct.c_int, ct.c_int, ct.c_int)
         bind(gdi, "CreateCompatibleDC", wt.HDC, wt.HDC)
         bind(gdi, "CreateDIBSection", wt.HBITMAP, wt.HDC, ct.c_void_p, wt.UINT,
              ct.POINTER(ct.c_void_p), wt.HANDLE, wt.DWORD)
@@ -144,11 +149,22 @@ def _read_client(api, hwnd, left, top, right, bottom):
     if not source:
         raise CaptureError(_CAPTURE_FAILED)
     target = bitmap = old = None
+    saved = 0
     try:
         clip = wt.RECT()
-        if (api.GetClipBox(source, ct.byref(clip)) != 2  # SIMPLEREGION
+        region = api.GetClipBox(source, ct.byref(clip))
+        if region == 3 and hwnd is None:  # COMPLEXREGION
+            # Offset monitors can make the desktop nonrectangular. Intersect
+            # with the requested pixels, then verify the entire visible box.
+            saved = api.SaveDC(source)
+            if not saved or api.IntersectClipRect(source, left, top, right, bottom) not in (2, 3):
+                raise CaptureError(_WINDOW_CLIPPED)
+            region = api.GetClipBox(source, ct.byref(clip))
+            if (clip.left, clip.top, clip.right, clip.bottom) != (left, top, right, bottom):
+                raise CaptureError(_WINDOW_CLIPPED)
+        if (region != 2  # SIMPLEREGION
                 or clip.left > left or clip.top > top or clip.right < right or clip.bottom < bottom):
-            raise CaptureError(_WINDOW_CHANGED)
+            raise CaptureError(_WINDOW_CLIPPED)
         target = api.CreateCompatibleDC(source)
         if not target:
             raise CaptureError(_CAPTURE_FAILED)
@@ -174,6 +190,8 @@ def _read_client(api, hwnd, left, top, right, bottom):
             api.DeleteObject(bitmap)
         if target:
             api.DeleteDC(target)
+        if saved:
+            api.RestoreDC(source, saved)
         api.ReleaseDC(hwnd, source)
 
 
@@ -188,12 +206,14 @@ def _display_region(api, token, box):
                    for i in (x, (x + right) // 2, right - 1)
                    for j in (y, (y + bottom) // 2, bottom - 1))
 
-    if not visible() or _active(api) != token:
+    if _active(api) != token:
         raise CaptureError(_WINDOW_CHANGED)
+    if not visible():
+        raise CaptureError(_WINDOW_COVERED)
     image = _read_client(api, None, x, y, right, bottom)
     if not visible():
         image.close()
-        raise CaptureError(_WINDOW_CHANGED)
+        raise CaptureError(_WINDOW_CHANGED if _active(api) != token else _WINDOW_COVERED)
     return image
 
 

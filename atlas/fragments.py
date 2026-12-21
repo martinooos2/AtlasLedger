@@ -133,13 +133,15 @@ def _augment_stack(engine, cell, height, count):
     return 1
 
 
-def _stack(engine, cell, height):
+def _stack(engine, cell, height, *, require_agreement=False):
     if height < _MIN_COUNTER_HEIGHT:
         return None
     # Even on the large icons, counters occupy the upper-left 1x1 area.
     corner = cell[:70, :70]
     count = _counter(engine, corner)
     scaled = height < _REFERENCE
+    if require_agreement and (not scaled or not count):
+        return None
     if not scaled and not count:
         if height > _REFERENCE and _thin_one(engine, corner):
             return 1
@@ -169,6 +171,8 @@ def _stack(engine, cell, height):
         checks.append(_counter(engine, high))
     if checks[0] and checks[0] == checks[1]:
         return checks[0] if count is None or str(checks[0]).startswith(str(count)) else None
+    if require_agreement:
+        return None
     if scaled and count is None and all(v in (1, None) for v in checks) and _thin_one(engine, corner):
         return 1
     if any(value and value != count for value in checks):

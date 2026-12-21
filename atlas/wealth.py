@@ -83,7 +83,7 @@ def _rates(data):
             provider += " · GEM + Conquerors · poe.ninja " + drops["as_of"]
             if drops.get("mark"):
                 provider += " · Mark of Silas · PoE2Economy " + drops["mark"]["as_of"]
-        for key in ("abyss", "fragments", "expedition"):
+        for key in ("abyss", "fragments", "expedition", "essence"):
             if market.get(key):
                 label = "Fragments + Breach" if key == "fragments" and market.get("breach") else key.capitalize()
                 provider += f" · {label} · poe.ninja " + market[key]["as_of"]

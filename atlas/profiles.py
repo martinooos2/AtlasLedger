@@ -21,7 +21,7 @@ from .socket_prices import market_data
 _ATLAS = re.compile(r"atlas[ _-]*ledger", re.I)
 _UUID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
 _PUBLIC = ("market", "socket_prices", "abyss_prices", "fragment_prices",
-           "expedition_prices", "drop_prices")
+           "expedition_prices", "drop_prices", "essence_prices")
 _PERSONAL = {
     "scans": list, "auto_scan": bool, "tracking": dict, "learning": list,
     "map_history": dict, "idle": list, "inventory_history": dict, "inventory": dict,

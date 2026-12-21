@@ -4,7 +4,7 @@ Atlas Ledger is a local Path of Exile 2 stash and farming tracker for Windows. I
 
 [Build from source](#development) · [Package the Windows app](#portable-windows-build) · [Source layout](#source-layout) · [License](#license)
 
-Version 0.22 includes 14 built-in recognition examples and restores saved stash pages on launch. Use **Stash → Tabs → Clear stash data** to remove those readings from the current profile. Auto-scan tracks inventory only. Press **F8** to refresh a stash tab.
+Version 0.22.1 fixes F8 scans of Ritual, Essence and Currency outside folders, improves 1080p Currency counts and adds a separate Essence price refresh. Auto-scan tracks inventory only. Press **F8** to refresh a stash tab.
 
 The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Your profiles stay on this computer under your Windows account.
 
@@ -35,6 +35,8 @@ Future releases use the last profile automatically for the same Windows account.
 ### Game capture troubleshooting
 
 Keep PoE 2 in focus, using windowed or borderless mode at least 720 pixels high. Auto-scan looks for the English Stash title and the inventory grid. Clear the stash search field and move the pointer off items. Overlays and exclusive fullscreen can interfere with capture. You can also import screenshots.
+
+If capture stops, check the status in Stash. Click back into the game if it lost focus. For a covered scan area, hide floating windows or overlays. If Windows clips the scan area, keep the full game on one monitor. Screens with different sizes can stay connected.
 
 Automatic inventory reads pause when you leave the hideout, switch windows or the game log cannot confirm your area. Re-enter your hideout if needed. F8 remains a manual stash-only shortcut. Closing the dashboard leaves the tray app running.
 
@@ -72,7 +74,7 @@ The tracker keeps one balance per recognized layout and cannot distinguish two t
 | Ritual | Omen stacks. Equipment sockets excluded |
 | GEM | Level 20 Uncut Skill Gems and Uncut Spirit Gems, one per visible XX icon |
 | RUNE | 224 fixed slots across Runes, Kalguuran Runes, Soul Cores, Idols and Ancient Augments |
-| Essences | Selected tiers. Ambiguous matches flagged |
+| Essences | Four grades in the outer banks, including Haste and Alacrity. Ambiguous matches flagged |
 | Standard and Quad | Estimated occupied cells, which can include multi-cell gear |
 | Tablets | Estimated number visible on the current page. No use counts or mod valuation |
 
@@ -153,6 +155,8 @@ The same item can occupy separate stacks in different tabs. Rescan both location
 
 Tick **Breach** and **Expedition** in **Stash → Sync** to add them to an existing checklist. In the hideout, open **Breach → Catalysts** and press **F8**, then open **Expedition** and press **F8** again. View each subtotal in **Stash → Tabs**. Dark placeholder icons count as empty. A conflicting icon or uncertain quantity goes to review.
 
+**Refresh Essence prices** checks [poe.ninja Essences](https://poe.ninja/poe2/economy/conquerorsofwraeclast/essences) for Conquerors of Wraeclast. Saved prices apply to existing readings, including stacks worth less than 3c. If a quantity says **Review**, the Price column shows the known unit price and the total waits for you to confirm the count. Custom prices take priority.
+
 **Refresh Fragments + Breach prices** covers catalysts, Breach Splinters, Breachstones and Breachlord Sac. **Refresh Expedition prices** checks the [Expedition](https://poe.ninja/poe2/economy/conquerorsofwraeclast/expedition), [Verisium](https://poe.ninja/poe2/economy/conquerorsofwraeclast/verisium) and Fragments feeds. Shared Triskelions use the most recent verified price. A Saga without a league quote remains unpriced until a quote appears or you click its price and enter a manual value in Divines. The app uses the saved Chaos conversion for amounts below one Divine.
 
 ### Abyss
@@ -223,6 +227,7 @@ Exit Atlas Ledger before backing up **`%LOCALAPPDATA%\AtlasLedger`**. This priva
 | `fragment_prices.json` | Last verified Fragments and Breach prices in Divines from poe.ninja |
 | `drop_prices.json` | Level 20 gem and Conqueror estimates with a separate dated Mark of Silas quote |
 | `expedition_prices.json` | Last verified Expedition tab prices in Divines from poe.ninja |
+| `essence_prices.json` | Last verified Essence prices in Divines from poe.ninja |
 | `abyss_prices.json` | Last verified Abyss prices in Divines from poe.ninja |
 | `socket_prices.json` | Optional dated poe.ninja quotes and minimum qualifying stack sizes |
 | `calibration.json` | Optional test results. Kept apart from personal scans |

@@ -130,7 +130,12 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
   function panelRows(panel,kind) {
     const normal=new Map(), separate=[];
     for(const item of panel.items) {
-      if(!valid(item)){separate.push({...item,kind,price:null,value:null,key:kind+'?'+separate.length});continue;}
+      if(!valid(item)){
+        // A missing stack count does not invalidate a known unit quote.
+        const price=item.id&&item.quantity==null?rate(item):null;
+        separate.push({...item,kind,price,value:null,key:kind+'?'+separate.length});
+        continue;
+      }
       if(belowSocketMinimum(item)){
         separate.push({...item,kind,price:rate(item),value:null,belowMinimum:true,key:kind+'!'+separate.length});
         continue;
@@ -347,18 +352,19 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
       const estimate=i.price===rate(i)&&(mark?
         'PoE2Economy · '+date(mark.as_of)+' · Volume '+num(mark.volume)+'. Check the exchange before selling.':
         heartQuote(i.id)!=null?heartHint:'');
-      const unitHtml=ok?(i.price==null?'<span class="muted">Unpriced</span>':unit(i)+
-        (estimate?'<small class="estimate" title="'+esc(estimate)+'">'+(mark&&mark.volume<5?' low volume':' est.')+'</small>':'')):'Review';
+      const needsCount=!ok&&i.id&&i.quantity==null;
+      const unitHtml=i.price==null?(ok||needsCount?'<span class="muted">Unpriced</span>':'Review'):unit(i)+
+        (estimate?'<small class="estimate" title="'+esc(estimate)+'">'+(mark&&mark.volume<5?' low volume':' est.')+'</small>':'');
       const action=ok?'focus':'correct';
       const totalCell=i.belowMinimum?
         '<td class="muted" title="Stack below 3 Chaos. Click the unit price to override.">Below 3c</td>':
-        '<td title="'+exact(i.value)+'" class="'+(snap?tone(i.value):'')+'">'+compactDiv(i.value,snap)+'</td>';
+        '<td title="'+(needsCount?'Confirm the stack count to include this value':exact(i.value))+'" class="'+(snap?tone(i.value):'')+'">'+compactDiv(i.value,snap)+'</td>';
       return '<tr data-index="'+n+'">'+(snap?'':'<td class="boxCol"><input type="checkbox" aria-label="Select '+esc(text)+'" data-pick="'+n+'" '+
         (!selectable(i)?'disabled':off.has(i.key)?'':'checked')+'></td>')+
         '<td><button class="itemName" data-action="'+action+'" title="'+esc(ok?'See values for '+text:'Review this tab')+'">'+
         image(i.id)+'<span>'+esc(text)+'</span></button></td>'+
         (snap?'':'<td><button class="tabCell" data-action="tab" title="'+esc(labels[i.kind])+'">'+tabIcon(i.kind)+esc(stashName(i.kind))+'</button></td>')+
-        '<td class="'+(snap?tone(i.quantity):'')+'">'+(snap?signedQty(i.quantity):num(i.quantity))+'</td>'+
+        '<td class="'+(snap?tone(i.quantity):'')+'">'+(needsCount?'<button class="link" data-action="correct" title="Check stack count">Review</button>':snap?signedQty(i.quantity):num(i.quantity))+'</td>'+
         '<td title="'+esc(exact(i.price)+' per item')+'">'+(snap||i.name==='Divine Orb'?unitHtml:
         '<button class="rateCell'+(Object.hasOwn(prices,i.id)?' manual':'')+'" data-action="'+(ok?'price':'correct')+'">'+unitHtml+'</button>')+'</td>'+
         totalCell+

@@ -5,7 +5,7 @@ from pathlib import Path
 from threading import Lock
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from PIL import Image, ImageDraw
 
@@ -16,14 +16,16 @@ from atlas.reader import Reader
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _frame(height=1440, with_rims=True, occupied=True):
+def _frame(height=1440, with_rims=True, occupied=True, offset=0):
     image = Image.new("RGB", (1920, 1440), (12, 12, 12))
     draw = ImageDraw.Draw(image)
     if with_rims:
         for x, y, _ in _SLOTS:
+            y += offset
             draw.rectangle((x - 36, y - 36, x + 36, y + 36), outline="white", width=3)
     if occupied:
         x, y, _ = next(slot for slot in _SLOTS if slot[2] == "chaos")
+        y += offset
         draw.rectangle((x - 27, y - 27, x - 20, y - 15), fill="white")
     if height != 1440:
         image = image.resize((round(height * 4 / 3), height))
@@ -56,6 +58,15 @@ class CurrencyTest(unittest.TestCase):
         self.assertEqual(read_currency(self.reader, _frame(occupied=False))["items"], [])
         self.engine._read_occupied_cell.assert_not_called()
 
+    def test_one_row_of_tab_labels(self):
+        for height in (1080, 1440):
+            with self.subTest(height=height):
+                result = read_currency(self.reader, _frame(height, offset=-47))
+                item, = result["items"]
+                self.assertEqual((item["id"], item["quantity"]), ("chaos", 1234))
+                self.assertEqual(item["rect"]["top"], round((646 - 47 - 35) * height / 1440))
+                self.assertEqual(result["rect"]["top"], round((212 - 47) * height / 1440))
+
     def test_unknown_flexible_art_keeps_count_for_review_only(self):
         x, y, _ = _SLOTS[-7]
         buf = BytesIO()
@@ -81,6 +92,17 @@ class CurrencyTest(unittest.TestCase):
         self.assertTrue(item["pending"])
         self.assertIsNone(item["quantity"])
         self.assertEqual(item["id"], "chaos")
+
+    def test_scaled_fixed_stack_needs_agreeing_digit_masks(self):
+        self.engine.read_quantity.return_value = None
+        raw = _frame(1080)
+        for readings, expected in (((103, 103, 103), 103), ((34, 345, 345), 345),
+                                   ((103, 103, 108), None), ((103, 108, 108), None),
+                                   ((103, None, 103), None), ((1, 1, 1), None)):
+            with self.subTest(readings=readings), patch("atlas.fragments._counter", side_effect=readings):
+                item, = read_currency(self.reader, raw)["items"]
+                self.assertEqual(item["quantity"], expected)
+                self.assertEqual(item["pending"], expected is None)
 
     def test_unexpected_art(self):
         self.engine._read_occupied_cell.return_value = (

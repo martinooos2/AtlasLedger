@@ -16,7 +16,7 @@ BUILD = ROOT / "build" / "portable"
 NAME = "Atlas Ledger"
 EXAMPLES = ("calibration", "loot_test", "grotto_test", "fortress_test",
             "mire_test", "crop_test", "market", "tabs")
-GUIDE = """Atlas Ledger 0.22   |   Windows
+GUIDE = """Atlas Ledger 0.22.1   |   Windows
 
 Open and exit
 
@@ -49,6 +49,7 @@ Set up your stash
    Enter your hideout, clear the stash search and move off items.
 2. Use Stash > Sync, pick your affinity tabs, then choose Start sync.
    Open each selected tab or page in PoE 2 and press F8 on each one.
+   Ritual, Essence and Currency work both inside and outside folders.
    F8 reads only the visible stash tab, even with Auto-scan off. The game
    also receives F8. Switching tabs alone never triggers a scan.
 3. Check the F8 checklist for missed tabs. Done syncing means every
@@ -93,6 +94,10 @@ them. Wombgifts are excluded. Open Expedition and press F8 for Verisium,
 alloys, crests, Fluxes, Sagas, Triskelions and the logbook slot. Use Stash
 > … > Refresh Expedition prices to check league prices. You can price
 unquoted Sagas manually.
+
+Use Stash > … > Refresh Essence prices for updated poe.ninja values.
+Turn on Use saved prices to apply them to existing readings. If Quantity
+says Review, confirm the count before the stack contributes to wealth.
 
 Open the Abyss tab in game and press F8 for a stash-only scan. If you have
 a saved Sync checklist, select Abyss there to include it. Choose Abyss

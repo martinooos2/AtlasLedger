@@ -31,17 +31,17 @@ def _slots(kind):
             for x in centers:
                 yield x, y, 35, None
     elif kind == "essence":
-        # The two outer banks have four fixed grades per essence. Unverified
-        # families are explicitly left for review. The centre has crafting slots.
+        # The two outer banks have four fixed grades per essence. The centre
+        # has six special slots that still require a matching icon.
         for bank, families in enumerate((
             ("the-body", "the-mind", "enhancement", "flames", "insulation",
              "ice", "thawing", "electricity", "grounding", "ruin"),
-            ("command", "abrasion", "sorcery", None, None, "seeking", "battle",
+            ("command", "abrasion", "sorcery", "haste", "alacrity", "seeking", "battle",
              "the-infinite", "opulence"),
         )):
             for row, family in enumerate(families):
                 for col, tier in enumerate(("lesser-", "", "greater-", "perfect-")):
-                    expected = tier + "essence-of-" + family if family else ""
+                    expected = tier + "essence-of-" + family
                     yield 94 + 480 * bank + 73 * col, 274 + 81 * row, 31, expected
         for y in (842, 923, 1004):
             for x in (409, 482):
@@ -50,14 +50,28 @@ def _slots(kind):
         raise ValueError("Unsupported specialist tab.")
 
 
-def _rim(gray, x, y, d):
+def _rim(gray, x, y, d, contrast=23):
     """Count contrasting horizontal and vertical metal borders at a slot."""
     found = 0
     for axis, pos, center in ((gray, y, x), (gray.T, x, y)):
         for edge in (pos - d, pos + d):
             strip = axis[edge - 5:edge + 6, center - 19:center + 19]
-            found += int(np.ptp(strip.mean(axis=1)) >= 23)
+            found += int(np.ptp(strip.mean(axis=1)) >= contrast)
     return found >= 3
+
+
+def _slot_layout(gray, borders, error, *, contrast=23):
+    """Find the slot rims with one or two rows of labels, in 1440p coordinates."""
+    edge = gray[:, 25:850].mean(axis=1)
+    layouts = []
+    for dy in (0, -47):
+        rims = [_rim(gray, x, y + dy, d, contrast) for x, y, d in borders]
+        # Use the bottom stash edge to break ties on densely populated tabs.
+        layouts.append((sum(rims), np.ptp(edge[1053 + dy:1065 + dy]), dy, rims))
+    hits, _, offset, rims = max(layouts)
+    if hits < len(borders) * 0.8:
+        raise ValueError(error)
+    return offset, rims
 
 
 def _image(raw):
@@ -119,8 +133,7 @@ def read_special(reader: Reader, raw: bytes | Image.Image, kind: str) -> dict:
     slots = sorted(_slots(kind), key=lambda s: (s[1], s[0]))
     w, h, panel = _image(raw)
     gray = cv2.cvtColor(panel, cv2.COLOR_BGR2GRAY)
-    if sum(_rim(gray, x, y, d + 1) for x, y, d, _ in slots) < len(slots) * 0.8:
-        raise ValueError(_ERROR)
+    offset, _ = _slot_layout(gray, [(x, y, d + 1) for x, y, d, _ in slots], _ERROR)
 
     def rect(x, y, size):
         scale = h / _REFERENCE
@@ -130,7 +143,8 @@ def read_special(reader: Reader, raw: bytes | Image.Image, kind: str) -> dict:
 
     items = []
     with reader._lock:
-        for index, (x, y, d, expected) in enumerate(slots):
+        for index, (x, base, d, expected) in enumerate(slots):
+            y = base + offset
             cell = panel[y-d:y+d, x-d:x+d]
             # Empty slots still show a faint silhouette, sometimes with a
             # decorative badge on the upper-left border. Test the interior.
@@ -151,5 +165,5 @@ def read_special(reader: Reader, raw: bytes | Image.Image, kind: str) -> dict:
             })
     return {
         "width": w, "height": h, "elapsed_ms": round((perf_counter() - start) * 1000, 2),
-        "validated": h == _REFERENCE, "rect": rect(20, 212, 848), "items": items,
+        "validated": h == _REFERENCE, "rect": rect(20, 212 + offset, 848), "items": items,
     }
