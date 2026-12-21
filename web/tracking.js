@@ -53,6 +53,28 @@ const {openTracking,openReview,checkMatch,reviewBadge}=(()=>{
     };
   }
 
+  function slotImage(button,encoded,urls,key,description){
+    if(!encoded)return;
+    if(!urls.has(key)){
+      try{
+        const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+        urls.set(key,URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'})));
+      }catch{return;}
+    }
+    const image=new Image();
+    image.alt=description;
+    image.loading='lazy';
+    image.onload=()=>{
+      button.disabled=false;
+      button.title='Click to enlarge the slot';
+      button.removeAttribute('aria-label');
+      button.setAttribute('aria-expanded','false');
+    };
+    image.onerror=()=>{button.textContent='—';};
+    button.replaceChildren(image);
+    image.src=urls.get(key);
+  }
+
   // Keep images out of routine scan responses. Only the chosen reading owns
   // object URLs, and only visible rows need to decode their slot images.
   function reviewImages(rows){
@@ -80,26 +102,33 @@ const {openTracking,openReview,checkMatch,reviewBadge}=(()=>{
       if(!active.images)return;
       // Fill the current rows in place so a late response never resets an edit.
       for(const button of rows.querySelectorAll('.reviewThumb')){
-        const key=button.dataset.slot, encoded=active.images[key];
-        if(!encoded)continue;
-        if(!active.urls.has(key)){
-          try{
-            const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
-            active.urls.set(key,URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'})));
-          }catch{continue;}
-        }
-        const image=new Image();
-        image.alt='Original slot '+button.dataset.location;
-        image.onload=()=>{
-          button.replaceChildren(image);
-          button.disabled=false;
-          button.title='Click to enlarge the original slot';
-          button.removeAttribute('aria-label');
-          button.setAttribute('aria-expanded','false');
-        };
-        image.src=active.urls.get(key);
+        const key=button.dataset.slot;
+        slotImage(button,active.images[key],active.urls,key,'Original slot '+button.dataset.location);
       }
     };
+  }
+
+  const examples=n=>n+' example'+(n===1?'':'s');
+  async function readLibrary(file){
+    if(file.size>32*1024*1024)throw new Error('Choose a learning library of 32 MiB or less.');
+    const text=await file.text();
+    let payload;
+    try{payload=JSON.parse(text);}
+    catch{throw new Error('Invalid JSON. Choose a learning library exported by Atlas Ledger.');}
+    if(payload?.format!=='atlas-ledger-learning'||!Array.isArray(payload.entries))
+      throw new Error('Choose a learning library exported by Atlas Ledger.');
+    if(payload.version!==1)throw new Error('This learning library version is unsupported. Update Atlas Ledger and try again.');
+    return payload;
+  }
+  async function exportLibrary(){
+    const payload=await api('learning/export');
+    const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
+    const link=document.createElement('a');
+    link.download='Atlas Ledger learning.json';
+    link.href=URL.createObjectURL(blob);
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    return payload.entries.length;
   }
 
   async function openReview(ids=null){
@@ -124,7 +153,13 @@ const {openTracking,openReview,checkMatch,reviewBadge}=(()=>{
       '<div id="matchScans"><p id="reviewGuide"></p>'+
       '<div class="line"><select id="reviewPanel" aria-label="Choose reading"></select>'+
       '<label><input type="checkbox" id="flaggedOnly"> Flagged only</label></div>'+
-      '<div id="reviewRows"></div><small id="reviewInfo"></small></div><div id="learnedRows" hidden></div>'+
+      '<div id="reviewRows"></div><small id="reviewInfo"></small></div>'+
+      '<div id="learningLibrary" hidden>'+
+      '<p>All profiles share this library. Importing keeps your existing examples. Exports include item names, icon signatures, slot positions and thumbnails with stack counts hidden. They exclude profile names, scan history and full screenshots.</p>'+
+      '<div class="line"><button id="exportLearning">Export learning library</button>'+
+      '<button id="importLearning">Import learning library</button><span class="muted">JSON · up to 32 MiB</span>'+
+      '<input type="file" id="learningFile" hidden accept=".json,application/json" aria-label="Learning library JSON"></div>'+
+      '<small id="learningStatus" role="status"></small><div id="learnedRows"></div></div>'+
       '<p class="alert" role="alert"></p></div>');
     const picker=$('#reviewPanel'), flag=$('#flaggedOnly'), error=$('#matchDialog .alert');
     function panelText({s,p}){
@@ -135,14 +170,14 @@ const {openTracking,openReview,checkMatch,reviewBadge}=(()=>{
     picker.selectedIndex=first;
     flag.checked=!!panels[first]&&count(panels[first].p)>0;
     const rows=$('#reviewRows'), displayImages=reviewImages(rows);
-    rows.onclick=e=>{
+    $('#matchDialog').addEventListener('click',e=>{
       const button=e.target.closest('.reviewThumb');
-      if(!button)return;
+      if(!button||button.disabled)return;
       const expand=button.getAttribute('aria-expanded')!=='true';
       button.setAttribute('aria-expanded',String(expand));
-      button.title=expand?'Click to shrink the original slot':'Click to enlarge the original slot';
+      button.title=expand?'Click to shrink the slot':'Click to enlarge the slot';
       if(expand)button.scrollIntoView({block:'nearest'});
-    };
+    });
     function show(){
       const entry=panels[picker.selectedIndex];
       error.textContent='';
@@ -167,24 +202,73 @@ const {openTracking,openReview,checkMatch,reviewBadge}=(()=>{
       }).join('')||'<p>No flagged slots in this reading.</p>';
       displayImages(entry);
       $('#reviewInfo').textContent=p.items.some(i=>i.fingerprint)?
-        'Save corrects this reading only. Teach also saves a local icon signature. Stash matches must be in the same slot.':
+        'Save corrects this reading only. Teach also keeps the icon signature and any available thumbnail until you forget the example. Stash matches must be in the same slot.':
         'This reading has no icon signatures. You can save corrections now or teach from a new scan.';
     }
+    const library=$('#learningLibrary'), lessonRows=$('#learnedRows'), status=$('#learningStatus');
+    const input=$('#learningFile'), dialog=$('#dialog'), urls=new Map();
+    function releaseLessons(){
+      for(const url of urls.values())URL.revokeObjectURL(url);
+      urls.clear();
+      lessonRows.replaceChildren();
+    }
+    dialog.addEventListener('close',releaseLessons,{once:true});
     function lessons(){
-      $('#lessonCount').textContent=learned.entries.length+' saved examples';
-      $('#learnedRows').innerHTML=learned.entries.map(e=>'<div class="line"><div>'+cell({id:e.item_id,name:e.name})+
-        '<small>'+esc(labels[e.kind]+' · '+location(e)+' · '+date(e.when))+'</small></div><button data-forget="'+esc(e.id)+'">Forget</button></div>').join('')||
-        '<p>Choose Teach on a scanned slot to save your first example.</p>';
+      if(!dialog.open||!library.isConnected)return;
+      $('#lessonCount').textContent=examples(learned.entries.length)+' saved';
+      if(library.hidden)return;
+      releaseLessons();
+      lessonRows.innerHTML=learned.entries.map(e=>'<div class="line">'+
+        '<button type="button" class="reviewThumb" disabled aria-label="Saved thumbnail unavailable" title="Saved thumbnail unavailable">—</button>'+
+        '<div>'+cell({id:e.item_id,name:e.name})+
+        '<small>'+esc(labels[e.kind]+' · '+location(e)+' · '+date(e.when))+'</small></div>'+
+        '<button data-forget="'+esc(e.id)+'" aria-label="Forget '+esc(e.name)+'">Forget</button></div>').join('')||
+        '<p>Choose Teach on a scanned slot or import a learning library to add your first example.</p>';
+      lessonRows.querySelectorAll('.reviewThumb').forEach((button,index)=>{
+        const e=learned.entries[index];
+        slotImage(button,e.thumbnail,urls,e.id,'Saved slot for '+e.name+' at '+location(e));
+      });
     }
     function mode(teach){
+      if(teach===!library.hidden)return;
       $('#viewReadings').setAttribute('aria-pressed',String(!teach));$('#viewLearned').setAttribute('aria-pressed',String(teach));
-      $('#learnedRows').hidden=!teach;$('#matchScans').hidden=teach;error.textContent='';
+      library.hidden=!teach;$('#matchScans').hidden=teach;error.textContent='';
+      if(teach)lessons();else releaseLessons();
     }
     $('#viewReadings').onclick=()=>mode(false);$('#viewLearned').onclick=()=>mode(true);
-    $('#learnedRows').onclick=async e=>{
-      if(!e.target.dataset.forget)return;
-      try{learned=await api('learning',{action:'forget',id:e.target.dataset.forget});lessons();}
+    async function libraryAction(action){
+      const buttons=$$('#viewReadings, #viewLearned, #exportLearning, #importLearning, #learnedRows [data-forget]');
+      buttons.forEach(b=>b.disabled=true);
+      error.textContent=status.textContent='';
+      try{await action();}
       catch(err){error.textContent=err.message;}
+      finally{buttons.forEach(b=>b.disabled=false);}
+    }
+    $('#exportLearning').onclick=()=>libraryAction(async()=>{
+      const count=await exportLibrary();
+      status.textContent='Download started for '+examples(count)+'.';
+    });
+    $('#importLearning').onclick=()=>input.click();
+    input.onchange=()=>{
+      const file=input.files[0];
+      input.value='';
+      if(!file)return;
+      libraryAction(async()=>{
+        const payload=await readLibrary(file);
+        if(!dialog.open||!library.isConnected)return;
+        if(!confirm('Import '+examples(payload.entries.length)+' from “'+file.name+'”? Existing examples will be kept. Only import files you trust.'))return;
+        const {added,skipped,thumbnails}=await api('learning/import',payload);
+        status.textContent=added+' added · '+skipped+' skipped · '+thumbnails+' thumbnail'+(thumbnails===1?'':'s')+' imported.';
+        learned=await api('learning');
+        lessons();
+      });
+    };
+    lessonRows.onclick=e=>{
+      const id=e.target.dataset.forget;
+      if(id)libraryAction(async()=>{
+        learned=await api('learning',{action:'forget',id});
+        lessons();
+      });
     };
     rows.onsubmit=async e=>{
       e.preventDefault();

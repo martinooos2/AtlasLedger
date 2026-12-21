@@ -397,7 +397,7 @@ function stopWatching(){
   if(watcher) clearTimeout(watcher.timeout);
   watcher=null;
   $('#watch').textContent='Watch folder'; $('#watch').classList.remove('watching');
-  $('#watchStatus').hidden=true; $('#foot').textContent='Scan history · local/scans.json';
+  $('#watchStatus').hidden=true; $('#foot').textContent='Scan history · scans.json';
 }
 async function listFiles(dir) {
   const files=[];
@@ -754,7 +754,7 @@ async function save() {
   try {
     const record=await api('save',data);
     db.history.unshift(record);saved=true;
-    notify('Session saved to local/farming.jsonl');
+    notify('Session saved to farming.jsonl');
   } catch(e){notify(e.message,true);}
   finally {
     saving=false;
@@ -893,18 +893,26 @@ function wire() {
     '<p>Choose <b>Stash → … → Refresh socket &amp; jewel prices</b> to update quotes. '+esc(heartHint)+' Enable <b>Use saved prices</b> to apply them. Each socketable stack needs to be worth at least 3 Chaos before grouping. Smaller stacks stay visible in Tabs for price overrides and are excluded from totals, sales and exports. A manual item price includes every stack of that item.</p>'+
     '<h3>3 · Review your loot and wealth</h3><p>Map loot comes from inventory only. With Auto-scan on, open your stash within ten minutes of returning to the hideout. Sessions groups repeated visits to each map and ranks your biggest drops. Click a drop to see the snapshot. Map loot groups readings by map, including Expedition logbooks. All inventory scans includes repeats, deposits and unlinked visits. The app remembers your view.</p>'+
     '<p>The desktop app uses local game area times and the Windows idle timer. Tracking settings controls the idle threshold and supplies excluded from map loot. With no game log, timings are estimates. Waystones and tablets never incur automatic costs. Exit stops tracking.</p>'+
-    '<p>In <b>Review matches</b>, compare the original slot and stack digits with the suggested icon and quantity. New inventory scans, inventory imports and F8 stash scans include previews. Scans from earlier versions have none. Clear <b>Flagged only</b> to inspect other matches.</p>'+
-    '<p><b>Save</b> corrects one reading. <b>Teach</b> also remembers a new icon signature locally. Counts are read again each time. Use <b>Learned items</b> to forget an example.</p>'+
+    '<p>In <b>Review matches</b>, compare the original slot and stack digits with the suggested icon and quantity. New inventory scans, inventory imports and F8 stash scans include previews. Scans from before 0.20 have none. Clear <b>Flagged only</b> to inspect other matches.</p>'+
+    '<p><b>Save</b> corrects one reading. <b>Teach</b> also remembers a new icon signature locally. Counts are read again each time. Teach keeps a thumbnail when available, even after the scan expires. Use <b>Learned items</b> to export a learning library, import trusted examples or forget an item. Check custom labels before sharing.</p>'+
     '<p>Loot uses the previous inventory scan, even when hidden. Each stack counts once when first seen. Only increases count in the same slot. Deposits add nothing. Moving items between slots can make them look new. Open Excluded to check carried quantities.</p>'+
     '<p>For a wealth session, press F8 on each tracked stash page and refresh your inventory before starting. Repeat before saving to account for transfers. Totals include all tracked panels regardless of your sidebar filters.</p>'+
-    '<p>Choose <b>Save &amp; end session</b> to finish before starting another. Confirm a partial save to keep the starting balances of pages you haven’t refreshed. With no new readings, only the opening balance and time are saved. Session files are in local/sessions. Test scans stay separate.</p>'+
+    '<p>Choose <b>Save &amp; end session</b> to finish before starting another. Confirm a partial save to keep the starting balances of pages you haven’t refreshed. With no new readings, only the opening balance and time are saved. Session files are in your sessions folder. Test scans stay separate.</p>'+
     '<h3>Manage snapshots</h3><p>Use the menu beside a snapshot to pin, rename, merge into the previous map or delete it from this list. These changes do not affect the original scans. Duration uses active map time where available. Export to strategy opens a Farming draft.</p>'+
-    '<h3>4 · Measure a farming run</h3><p>In Farming, choose two saved scans or screenshots of the same inventory or specialist tab. Start the timer or enter minutes. Check the stacks, uncheck transfers and enter all map and tablet costs. Save one session to local/farming.jsonl. Test scans cannot be saved as income. Their rates share the local price list.</p>'+
+    '<h3>4 · Measure a farming run</h3><p>In Farming, choose two saved scans or screenshots of the same inventory or specialist tab. Start the timer or enter minutes. Check the stacks, uncheck transfers and enter all map and tablet costs. Save one session to farming.jsonl. Test scans cannot be saved as income. Their rates share the local price list.</p>'+
     '<h3>Coverage and storage</h3><p>Recognition is experimental. Standard, quad and tablet views show layout estimates only. Other tabs can contain unrecognized items. The app keeps the latest 100 captures, the latest 100 inventory scans and the last usable reading per stash layout. File times reflect the last modification of the screenshot. No trade searches, account sign-in or game controls are used.</p>'+
-    '<p>Atlas Ledger never saves full screenshots. Slot previews up to 64 × 64 pixels stay on this computer and expire when the scan leaves the history or the 16 MiB cache fills. To clear them, exit Atlas Ledger and delete <b>local/review-images</b>. Prices, learned signatures and session history stay intact.</p>');
+    '<p>Atlas Ledger never saves full screenshots. Temporary previews up to 64 × 64 pixels expire when the scan leaves the history or the 16 MiB cache fills. Use <b>Forget</b> to remove a saved lesson and its thumbnail.</p>'+
+    (db.profiles?'<p>Use <b>Stash → Profiles</b> to import an older installation or switch histories. All profiles share the learning library. Exit Atlas Ledger before backing up the entire folder at <b>'+esc(db.profiles.root)+'</b>.</p>':''));
 }
 async function boot() {
   db=await api('boot');prices=Object.assign(Object.create(null),db.prices);
+  if(db.profiles){
+    setupProfiles();
+    if(db.profiles.pending){
+      if(db.desktop)watchExit();
+      return;
+    }
+  }
   catalog=new Map(db.catalog.map(i=>[i.id,i.name]));
   $('#catalog').innerHTML=db.catalog.map(i=>'<option value="'+esc(i.name)+'"></option>').join('');
   if(!db.calibration.length) $('#dataset option[value="test"]').remove();

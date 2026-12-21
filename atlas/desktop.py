@@ -63,11 +63,14 @@ class LaunchEvent:
 def run_desktop(http, icon, launch, opener=open_dashboard):
     stopped = Event()
     def enabled():
-        return http.capture.status()["auto"]
+        return not (http.profiles and http.profiles.pending) and http.capture.status()["auto"]
 
     def toggle():
-        if http.capture.status()["available"]:
-            http.capture.set_auto(not enabled())
+        with http.profile_lock:
+            if http.profiles and http.profiles.pending:
+                opener(http.url)
+            elif http.capture.status()["available"]:
+                http.capture.set_auto(not enabled())
 
     tray = TrayIcon(icon, lambda: opener(http.url), stopped.set, toggle, enabled)
     http.exit_desktop = tray.close

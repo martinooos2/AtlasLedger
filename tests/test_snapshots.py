@@ -157,7 +157,8 @@ class SnapshotTests(unittest.TestCase):
     def test_authenticated_snapshot_endpoint(self):
         self.data.append(scan(1, 3))
         server = SimpleNamespace(host="127.0.0.1:8080", url="http://127.0.0.1:8080",
-                                 token="test", snapshots=self.shots)
+                                 token="test", snapshots=self.shots, profiles=None,
+                                 data=self.data, profile_lock=self.data.lock)
 
         def request(status, *, token="", action=None):
             method = "POST" if action else "GET"

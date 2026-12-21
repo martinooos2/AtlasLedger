@@ -12,7 +12,9 @@
   <link rel="stylesheet" href="/exports.css">
   <link rel="stylesheet" href="/activity.css">
   <link rel="stylesheet" href="/tracking.css">
+  <link rel="stylesheet" href="/profiles.css">
   <script defer src="/ui.js"></script>
+  <script defer src="/profiles.js"></script>
   <script defer src="/chart.js"></script>
   <script defer src="/exports.js"></script>
   <script defer src="/dashboard.js"></script>
@@ -83,6 +85,7 @@
       <button class="link sideAction" id="reviewMatches"><span data-icon="search"></span>Review matches <span id="reviewCount"></span></button>
       <button class="link sideAction" id="tracking"><span data-icon="settings"></span>Tracking settings</button>
       <button class="link sideAction" id="audit"><span data-icon="clock"></span>Scan log</button>
+      <button class="link sideAction" id="manageProfiles" hidden><span data-icon="summary"></span>Profiles <span id="profileName"></span></button>
     </aside>
     <article>
       <div class="tools">
@@ -195,7 +198,7 @@
   <div id="histstats" class="panel"></div>
   <div class="scroll"><table id="entries"><thead><tr><th>Strategy</th><th>Saved</th><th>Runs</th><th>Minutes</th><th>Costs</th><th>Net div</th><th>Div / h</th><th></th></tr></thead><tbody></tbody></table></div>
 </main>
-<footer><span>Atlas Ledger &nbsp; / &nbsp; 0.20</span><span id="foot">Scan history · local/scans.json</span></footer>
+<footer><span>Atlas Ledger &nbsp; / &nbsp; 0.21</span><span id="foot">Scan history · scans.json</span></footer>
 <dialog id="dialog"><div class="spread"><h2 id="dtitle"></h2><button class="circle" id="close" aria-label="Close dialog">×</button></div><div id="body"></div></dialog>
 <datalist id="catalog"></datalist>
 </body></html>

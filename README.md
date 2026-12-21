@@ -4,9 +4,9 @@ Atlas Ledger is a local Path of Exile 2 stash and farming tracker for Windows. I
 
 [Build from source](#development) · [Package the Windows app](#portable-windows-build) · [Source layout](#source-layout) · [License](#license)
 
-Version 0.20 adds small pictures of the original item slots to **Review matches**. Compare the artwork and stack count with the scanner’s suggestion before saving a correction. Auto-scan tracks inventory only. Press **F8** to refresh a stash tab.
+Version 0.21 keeps your learned items and their thumbnails across upgrades. Import older installations as separate profiles, then share a learning library with a friend without sharing your scan history. Auto-scan tracks inventory only. Press **F8** to refresh a stash tab.
 
-The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Each installation starts with a private local ledger.
+The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Your profiles stay on this computer under your Windows account.
 
 ## Start here
 
@@ -17,7 +17,12 @@ The source tree includes the Windows capture code and tray, the recognition engi
 
 ### Update a portable installation
 
-Choose **Exit** in each running copy. Each folder has its own history. Extract the new release into a fresh folder and copy the old `local` folder into it, keeping the new `market.json`, `socket_prices.json`, `abyss_prices.json`, `fragment_prices.json`, `expedition_prices.json` and `drop_prices.json` if prompted. Your custom prices live in `prices.json`. Keep the old folder as a backup and run only one copy. Check **Stash → Snapshots → Map loot** after startup.
+1. Use **Exit** in each running copy, extract the new ZIP into a fresh folder and open **Atlas Ledger.exe**. Keep the old folders as backups.
+2. On the first launch, Atlas Ledger checks the app folder, nearby releases and common Desktop, Downloads, Documents and OneDrive locations for older ledgers. If it finds one, scanning waits for you to choose. Select the folders you want to copy, choose **Profile to open** and click **Import & open**. **Start fresh** leaves the old folders available for later.
+3. Each selected folder becomes a separate profile with its own scans, snapshots, sessions, prices and preferences. The app combines the lessons from all selected folders. Existing examples take priority. If two incoming lessons disagree, the chosen profile goes first, then the remaining folders in selection order.
+4. To import later or switch histories, use **Stash → Profiles**. Paste the full path to an older installation folder or its `local` folder and click **Find folder** if needed. Use a local copy with files available offline. Each source path can be imported once. Save any Farming edits before switching.
+
+Future releases use the last profile automatically for the same Windows account. You can move the app folder or delete the extracted copy after exiting. Keep the separate [profile data](#data-on-this-computer) backed up.
 
 ### Scan while playing
 
@@ -86,6 +91,13 @@ Open **Stash → Review matches** or select the review link in a snapshot. Click
 The percentage is icon similarity. **Flagged only** shows unresolved slots, low similarity and uncertain counts. Clear it to check a match that looks wrong even though it scored highly. Unresolved slots have no value until identified.
 
 Enter the item and quantity. **Save** corrects this slot. **Teach** also saves a compact visual signature locally so later matches can reuse the name. The count is read again every time. An unknown quantity still needs review. Stash examples require the same layout and slot. Inventory examples can move. Only new, readable single-slot scans have signatures. **Learned items → Forget** stops future matching without reversing saved corrections. A manually edited snapshot has its own item list.
+
+### Back up or share learned items
+
+Open **Stash → Review matches → Learned items**. **Teach** keeps a separate copy of the slot thumbnail when available. It stays with the lesson after a scan expires. Migration recovers previews still present in the old cache. If a preview is already gone, the learned signature still works. **Forget** removes the example and its saved thumbnail from all profiles.
+
+- **Export learning library** downloads a JSON file with item names, recognition signatures, panel and slot details, and available thumbnails with the stack-count area masked. Check any custom labels before sharing. The file excludes full screenshots, scan IDs and times, profile paths, scan history, prices, balances and sessions.
+- **Import learning library** accepts a trusted Atlas Ledger library up to 32 MiB. Review the count and confirm. Existing matches win, duplicates are skipped and a missing thumbnail can be restored for the same label. Importing affects future recognition. Past readings keep their saved values.
 
 ## Snapshots
 
@@ -182,36 +194,38 @@ The inventory reader uses an extra colour check on Delirium liquids. It keeps an
 
 ## Data on this computer
 
+Exit Atlas Ledger before backing up **`%LOCALAPPDATA%\AtlasLedger`**. This private folder contains `profiles.json` with the active profile and original import paths, plus `learning.json` with the shared lessons and their thumbnails. The table lists files relative to each `profiles\<id>` folder.
+
 | File | Purpose |
 | --- | --- |
-| `local/scans.json` | Main scan history and corrections. Keeps the latest 100 events, the latest 100 inventory readings with their preceding slot counts and the latest usable reading for each older layout |
-| `local/review-images/` | Private cache of slot previews up to 64 × 64 pixels. Previews expire when the scan leaves the history or the cache reaches 16 MiB |
-| `local/auto_scan.json` | Your Auto-scan preference after changing it in the app or tray menu |
-| `local/tracking.json`, `local/learning.json` | Saved idle threshold and exclusions, and icon signatures you explicitly taught |
-| `local/map_history.json`, `local/idle.json` | Area timings and observed pause intervals |
-| `local/inventory_history.json` | Compact item and position records as older inventories rotate out of scans.json. Excludes icon signatures and stash contents |
-| `local/inventory.json` | Latest inventory reading, including scan ID, time and stacks |
-| `local/stash/<kind>.json` | Latest usable snapshot per layout. Filenames use currency, fragments, breach, expedition, gems, abyss, delirium, ritual, runes, kalguuran, soulcores, idols, ancient, essence, standard, quad or tablets. A layout-only reading may have no item list |
-| `local/tabs.json`, `local/tab_colors.json` | Local labels and colors from Edit synced tabs |
-| `local/snapshots.json` | Pinned, named, edited and merged snapshots, plus deletion markers. Saved snapshots can outlast the rolling scan history |
-| `local/sync.json` | Supported layouts selected for the last sync |
-| `local/active_session.json` | Opening balances for the active wealth session. Cleared when you finish or cancel |
-| `local/sessions/<id>.json` | One file per saved wealth session. Sessions saved without a new reading have no measured change |
-| `local/farming.jsonl` | One UTF-8 JSON object per saved single-panel farming run. Created on first save |
-| `local/prices.json`, `local/preferences.json` | Unit price overrides and saved-price preference |
-| `local/market.json` | Optional private rate snapshot with provider, timestamp, source links and rates by catalogue ID |
-| `local/fragment_prices.json` | Last verified Fragments and Breach prices in Divines from poe.ninja |
-| `local/drop_prices.json` | Level 20 gem and Conqueror estimates with a separate dated Mark of Silas quote |
-| `local/expedition_prices.json` | Last verified Expedition tab prices in Divines from poe.ninja |
-| `local/abyss_prices.json` | Last verified Abyss prices in Divines from poe.ninja |
-| `local/socket_prices.json` | Optional dated poe.ninja quotes and minimum qualifying stack sizes |
-| `local/calibration.json` | Optional test results. Kept apart from personal scans |
-| `local/loot_test.json` | Optional three mixed inventory readings used only in the Farming previews |
-| `local/grotto_test.json`, `local/fortress_test.json`, `local/mire_test.json`, `local/crop_test.json` | Optional examples for Stash and Farming |
+| `scans.json` | Main scan history and corrections. Keeps the latest 100 events, the latest 100 inventory readings with their preceding slot counts and the latest usable reading for each older layout |
+| `review-images/` | Private cache of slot previews up to 64 × 64 pixels. Previews expire when the scan leaves the history or the cache reaches 16 MiB |
+| `auto_scan.json` | Your Auto-scan preference after changing it in the app or tray menu |
+| `tracking.json` | Saved idle threshold and exclusions |
+| `map_history.json`, `idle.json` | Area timings and observed pause intervals |
+| `inventory_history.json` | Compact item and position records as older inventories rotate out of scans.json. Excludes icon signatures and stash contents |
+| `inventory.json` | Latest inventory reading, including scan ID, time and stacks |
+| `stash/<kind>.json` | Latest usable snapshot per layout. Filenames use currency, fragments, breach, expedition, gems, abyss, delirium, ritual, runes, kalguuran, soulcores, idols, ancient, essence, standard, quad or tablets. A layout-only reading may have no item list |
+| `tabs.json`, `tab_colors.json` | Local labels and colors from Edit synced tabs |
+| `snapshots.json` | Pinned, named, edited and merged snapshots, plus deletion markers. Saved snapshots can outlast the rolling scan history |
+| `sync.json` | Supported layouts selected for the last sync |
+| `active_session.json` | Opening balances for the active wealth session. Cleared when you finish or cancel |
+| `sessions/<id>.json` | One file per saved wealth session. Sessions saved without a new reading have no measured change |
+| `farming.jsonl` | One UTF-8 JSON object per saved single-panel farming run. Created on first save |
+| `prices.json`, `preferences.json` | Unit price overrides and saved-price preference |
+| `market.json` | Optional private rate snapshot with provider, timestamp, source links and rates by catalogue ID |
+| `fragment_prices.json` | Last verified Fragments and Breach prices in Divines from poe.ninja |
+| `drop_prices.json` | Level 20 gem and Conqueror estimates with a separate dated Mark of Silas quote |
+| `expedition_prices.json` | Last verified Expedition tab prices in Divines from poe.ninja |
+| `abyss_prices.json` | Last verified Abyss prices in Divines from poe.ninja |
+| `socket_prices.json` | Optional dated poe.ninja quotes and minimum qualifying stack sizes |
+| `calibration.json` | Optional test results. Kept apart from personal scans |
+| `loot_test.json` | Optional three mixed inventory readings used only in the Farming previews |
+| `grotto_test.json`, `fortress_test.json`, `mire_test.json`, `crop_test.json` | Optional examples for Stash and Farming |
 
-The inventory and stash files mirror the latest readings. Back up the entire `local` folder after selecting **Exit Atlas Ledger**.
+The inventory and stash files mirror the latest readings. For a full backup, keep the entire private data folder, including each profile.
 
-The app stores readings and small slot previews locally. It never saves full screenshots. To clear previews, exit Atlas Ledger and delete `local/review-images/`. Your prices, learned signatures, corrections and session history stay intact. Keep the local data folder private.
+The app stores readings and small slot previews locally. It never saves full screenshots. To clear temporary previews, exit Atlas Ledger and delete `review-images/` inside the chosen profile. Taught thumbnails stay in the shared library. Your prices, learned signatures, corrections and session history stay intact. Keep the local data folder private.
 
 While the app runs, the Windows reader checks F8 and the active window. In a verified, focused hideout, Auto-scan checks the stash title up to four times per second. It watches the inventory grid only while the stash is visible. The scanner releases temporary images after use. Crops of imported files can remain in browser memory until the page closes. The app does not read game memory, issue keystrokes or poll the clipboard.
 
@@ -251,13 +265,13 @@ For offline asset setup, supply the pinned archive, the 21 icons from the Forgem
 
 Running `app.py` opens the development dashboard in your browser. Use Ctrl+C in the terminal to stop it. Use the packaged EXE for the tray, automatic session timing and Auto-scan enabled by default. The dashboard can still import screenshots in development mode.
 
-A clean checkout has no market snapshot, price overrides or player scans. Click an item price to enter its value in Divine Orbs. If you have an Atlas Ledger market snapshot, place only `market.json` in the installation's `local/` directory before launch. The portable release used a dated estimate. Prices do not refresh automatically.
+The source launcher uses the same Windows profile as the packaged app. Use `python app.py --data-dir local/dev` for an isolated ledger with its own learning library and no migration prompts. A clean checkout contains no price snapshots or player scans. Place `market.json` in the isolated folder before launch if you have a dated market snapshot. You can also click an item price to enter its value in Divine Orbs. Prices do not refresh automatically.
 
 For separate calibration runs use `app.py --data-dir local/calibration-run --calibrate before.png after.png`. This replaces the calibration file in the specified folder.
 
 ## Portable Windows build
 
-The Windows folder includes Python, recognition templates and the dashboard. Move the entire folder together. Keep it in a writable location. Your scans, rates and sessions are stored in `local` beside the executable. Close the app before copying or backing up this folder.
+The Windows folder includes Python, recognition templates and the dashboard. Move the entire folder together. The release can supply initial price snapshots in `local/`. Personal data stays in your Windows profile.
 
 To build a new folder from a prepared source installation on 64-bit Windows, run these commands from the project directory.
 

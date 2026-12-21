@@ -1,0 +1,23 @@
+#manageProfiles{max-width:100%;text-align:left}
+#profileName{min-width:0;max-width:130px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:12px;color:var(--muted)}
+dialog:has(#profiles){width:min(590px,96vw)}
+#profiles{margin-top:10px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+#profiles p{margin:0;overflow-wrap:anywhere}
+#profiles h3,#profiles label[for]{font-size:15px;font-weight:600;margin:0}
+#profiles .spread,#profiles label[for]{margin-top:6px}
+#profiles .line{justify-content:flex-end}
+.profileActions{position:sticky;bottom:-23px;background:var(--card);padding:10px 0 16px;margin-bottom:-16px;border-top:1px solid var(--edge)}
+#profiles #profileMessage:not(:empty){margin-bottom:8px}
+@media(max-width:810px){.profileActions{bottom:-14px;margin-bottom:-10px}}
+#profileFolders{max-height:27vh;overflow:auto;display:grid;gap:5px}
+#profileFolders label{display:flex;align-items:center;padding:10px;gap:12px;cursor:pointer;border:1px solid var(--edge);background:var(--bg);border-radius:4px;overflow-wrap:anywhere}
+#profileFolders label:has(:checked){background:var(--selected);border-color:var(--action)}
+#profileFolders small{display:block;color:var(--muted);font-size:12px}
+#profileFolders b{font-weight:550;font-size:14px;color:var(--text)}
+#findProfile{display:flex;gap:8px}
+#profilePath{flex:1;font-size:14px}
+.profileStorage{overflow-wrap:anywhere;border-top:1px solid var(--edge);margin-top:5px;padding-top:12px;font-size:13px;color:var(--muted)}
+.profileStorage span:first-child{color:var(--text);margin-right:6px}
+#profileMessage:empty{display:none}
+#profileMessage.bad{color:var(--red)}
+#profileHint{color:var(--gold)}

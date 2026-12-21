@@ -16,7 +16,7 @@ BUILD = ROOT / "build" / "portable"
 NAME = "Atlas Ledger"
 EXAMPLES = ("calibration", "loot_test", "grotto_test", "fortress_test",
             "mire_test", "crop_test", "market", "tabs")
-GUIDE = """Atlas Ledger 0.20   |   Windows
+GUIDE = """Atlas Ledger 0.21   |   Windows
 
 Open and exit
 
@@ -32,11 +32,16 @@ the compass and choose Exit Atlas Ledger.
 
 Updating an existing installation
 
-Use Exit in each running copy. Extract the release into a new folder.
-Copy your old local folder into it, keeping the new market.json,
-socket_prices.json, abyss_prices.json, fragment_prices.json,
-expedition_prices.json and drop_prices.json. Your own prices are saved in prices.json.
-Keep the original folder as a backup. Run only one copy at a time.
+Use Exit in each running copy, extract the release into a new folder and
+open Atlas Ledger.exe. Keep your old folders as backups. If prompted,
+select the older installations to copy, choose which profile to open and
+click Import & open. Start fresh skips the import. You can import later.
+
+Stash > Profiles lets you switch profiles or find a missing installation.
+Paste the path to its folder or its local subfolder and click Find folder.
+Save any Farming edits before switching. Each import keeps a separate
+history, settings and custom prices. Learned items are shared across
+profiles. Your next upgrade will reopen the last profile automatically.
 
 Set up your stash
 
@@ -160,16 +165,23 @@ Review matches
 
 Compare the original slot and its stack digits with the suggested icon and
 quantity. New inventory scans, inventory imports and F8 stash scans include
-small previews. Scans from earlier versions have no previews. Clear Flagged
+small previews. Scans before 0.20 have no previews. Clear Flagged
 only to inspect other matches. Save corrects one slot. Teach also remembers
 the icon for future scans. The scanner reads the quantity every time.
 Use Learned items > Forget to stop matching an example.
 
-Atlas Ledger keeps previews up to 64 × 64 pixels in local/review-images.
-Click a preview to enlarge it. Atlas Ledger never saves full screenshots.
-Previews expire as readings leave the scan history or the 16 MiB cache
-fills. To clear previews, exit Atlas Ledger and delete local/review-images.
-Prices, learned signatures and sessions stay intact.
+Click a preview to enlarge it. The review cache keeps slot previews up to
+64 × 64 pixels. They expire as readings leave the scan history or the
+16 MiB cache fills. Teach saves an available thumbnail with the lesson
+until you forget it. Imports recover older thumbnails while the previews
+are still available. Lessons without thumbnails still work.
+
+In Stash > Review matches > Learned items, choose Export learning library
+to save a shareable JSON file. It includes labels, icon signatures, slots
+and thumbnails with the stack counts hidden. It excludes scan history,
+prices and sessions. Check your custom labels before sharing. Choose
+Import learning library for trusted files up to 32 MiB. Imports skip
+duplicates and keep your current labels. Forget applies to all profiles.
 
 Measure a wealth session
 
@@ -185,11 +197,12 @@ confirm saving just the opening balance and duration. Wealth change and
 hourly rate stay unavailable. Click Start session to begin another one
 immediately. Discard drops the active comparison without saving it.
 
-Move the entire folder together and keep it writable. Exit before backing up
-local. The local folder includes scans.json, snapshots.json, tab_colors.json,
-stash\\<type>.json, inventory.json, prices.json, sessions\\<id>.json and
-farming.jsonl as you use each feature. Scans save text only. Prices are dated
-estimates.
+Backing up your data
+
+Use Exit, then paste %LOCALAPPDATA%\\AtlasLedger into File Explorer.
+Back up this entire private folder, including profiles.json, learning.json
+and the profiles subfolder. Each profile has its own review-images cache.
+Atlas Ledger never saves full screenshots. Prices are dated estimates.
 
 This build includes local recognition data. Source and component
 notices are in _internal\\notices. The game and item artwork belong to

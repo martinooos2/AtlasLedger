@@ -1,16 +1,13 @@
-"""Local, opt-in icon labels. Never retain a screenshot, crop or stack size."""
+"""Opt-in icon labels, visual signatures and optional slot thumbnails."""
 from datetime import datetime, timezone
-import re
 from uuid import uuid4
 
 from vendor.truediv.roman import read_level
 import cv2
 import numpy as np
 
+from . import library
 from .panels import ITEM_PANELS
-
-
-_SIGNATURE = re.compile(r"[a-f0-9]{82}")
 
 
 def _shape(gray):
@@ -99,19 +96,26 @@ def _inventory_count(engine, cell, item_id):
 
 
 class ItemLearning:
-    def __init__(self, data):
+    def __init__(self, data, library=None):
         self.data = data
+        self.library = data if library is None else library
 
     def state(self):
-        keys = ("id", "item_id", "name", "kind", "row", "col", "scan_id", "when")
-        return {"entries": [{key: entry[key] for key in keys}
-                            for entry in self.data.read("learning", [])]}
+        keys = ("id", "item_id", "name", "kind", "row", "col", "scan_id", "when", "thumbnail")
+        return {"entries": [{key: entry[key] for key in keys if key in entry}
+                            for entry in self.library.read("learning", [])]}
+
+    def export_library(self):
+        return library.export_library(self.library)
+
+    def import_library(self, payload):
+        return library.import_library(self.library, payload)
 
     def action(self, payload):
         if not isinstance(payload, dict):
             raise ValueError("Invalid learning request.")
-        with self.data.lock:
-            entries = self.data.read("learning", [])
+        with self.data.lock, self.library.lock:
+            entries = self.library.read("learning", [])
             if payload.get("action") == "forget":
                 kept = [entry for entry in entries if entry["id"] != payload.get("id")]
                 if len(kept) == len(entries):
@@ -119,14 +123,17 @@ class ItemLearning:
             elif payload.get("action") == "teach":
                 taught = self._example(payload)
                 # Teaching the same example again corrects its label.
-                kept = [entry for entry in entries if entry["kind"] != taught["kind"]
-                        or entry["fingerprint"] != taught["fingerprint"]
-                        or (entry["kind"] != "inventory" and
-                            (entry["row"], entry["col"]) != (taught["row"], taught["col"]))]
+                key = library.lesson_key(taught)
+                kept = []
+                for entry in entries:
+                    if library.lesson_key(entry) != key:
+                        kept.append(entry)
+                    elif entry.get("thumbnail"):
+                        taught.setdefault("thumbnail", entry["thumbnail"])
                 kept.insert(0, taught)
             else:
                 raise ValueError("Choose Teach or Forget.")
-            self.data.put("learning", kept)
+            self.library.put("learning", kept)
             return self.state()
 
     def _example(self, payload):
@@ -146,18 +153,20 @@ class ItemLearning:
                      if i.get("row") == row and i.get("col") == col), {})
         signature = item.get("fingerprint")
         if (panel.get("kind") != kind or item.get("ignored")
-                or not isinstance(signature, str) or not _SIGNATURE.fullmatch(signature)
+                or not isinstance(signature, str) or not library.SIGNATURE.fullmatch(signature)
                 or item.get("span_rows", 1) != 1 or item.get("span_cols", 1) != 1):
             raise ValueError("No icon fingerprint for this slot. Teach from a new scan.")
-        return dict(id=str(uuid4()), scan_id=scan["id"], kind=kind, row=row, col=col,
-                    item_id=payload["item_id"].strip(), name=payload["name"].strip(),
-                    replaces=item.get("detected_id", item.get("id")), fingerprint=signature,
-                    when=datetime.now(timezone.utc).isoformat())
+        entry = dict(id=str(uuid4()), scan_id=scan["id"], kind=kind, row=row, col=col,
+                     item_id=payload["item_id"].strip(), name=payload["name"].strip(),
+                     replaces=item.get("detected_id", item.get("id")), fingerprint=signature,
+                     when=datetime.now(timezone.utc).isoformat())
+        library.attach_thumbnail(self.data, entry)
+        return entry
 
     def annotate(self, kind, items, crop, engine=None):
         """Attach teachable signatures and apply only explicit saved labels."""
-        entries = [(e, bytes.fromhex(e["fingerprint"])) for e in self.data.read("learning", [])
-                   if e["kind"] == kind and _SIGNATURE.fullmatch(e.get("fingerprint", ""))]
+        entries = [(e, bytes.fromhex(e["fingerprint"])) for e in self.library.read("learning", [])
+                   if e["kind"] == kind and library.SIGNATURE.fullmatch(e.get("fingerprint", ""))]
         for item in items:
             if item.get("ignored") or item.get("span_rows", 1) != 1 or item.get("span_cols", 1) != 1:
                 continue

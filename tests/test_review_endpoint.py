@@ -14,13 +14,15 @@ from uuid import uuid4
 from PIL import Image
 
 from app import LocalApp, ROOT
+from atlas.profiles import Profiles
+from atlas.scans import LocalData
 from atlas.scans import Scanner
 from tests.test_learning import grid
 
 
 @contextmanager
-def serving(folder):
-    with LocalApp(folder, Scanner(ROOT), window=SimpleNamespace(available=False)) as server:
+def serving(folder, profiles=None):
+    with LocalApp(folder, Scanner(ROOT), window=SimpleNamespace(available=False), profiles=profiles) as server:
         thread = Thread(target=server.serve_forever, kwargs={"poll_interval": .02}, daemon=True)
         thread.start()
         try:
@@ -32,8 +34,8 @@ def serving(folder):
 
 @unittest.skipUnless((ROOT / "data/cache/catalog.json").is_file(), "Local templates unavailable")
 class ReviewEndpointTests(unittest.TestCase):
-    def request(self, server, path, body=None, *, authenticated=True, expected=200):
-        headers = {"X-Atlas": server.token} if authenticated else {}
+    def request(self, server, path, body=None, *, authenticated=True, expected=200, token=None):
+        headers = {"X-Atlas": token or server.token} if authenticated else {}
         if isinstance(body, dict):
             body = json.dumps(body).encode()
             headers["Content-Type"] = "application/json"
@@ -77,13 +79,60 @@ class ReviewEndpointTests(unittest.TestCase):
                 result = self.request(server, "learning", edit)
                 self.assertNotIn(encoded, json.dumps(result))
                 self.assertEqual(self.request(server, path), images)
-            for endpoint in ("boot", "scans", "learning"):
+            for endpoint in ("boot", "scans"):
                 self.assertNotIn(encoded, json.dumps(self.request(server, endpoint)))
-            for name in ("scans", "inventory", "learning"):
+            for name in ("scans", "inventory"):
                 self.assertNotIn(encoded, (folder / (name + ".json")).read_text(encoding="utf-8"))
+            self.assertEqual(self.request(server, "learning")["entries"][0]["thumbnail"], encoded)
+            shared = self.request(server, "learning/export")
+            self.assertNotIn(encoded, json.dumps(shared))
+            self.assertNotIn(scan["id"], json.dumps(shared))
+            self.assertEqual(self.request(server, "learning/import", shared)["skipped"], 1)
             # A legacy reading of the same slot must never borrow a later preview.
             legacy = dict(scan, id=str(uuid4()))
             server.data.put("scans", [legacy, *server.data.read("scans", [])])
         with serving(folder) as restarted:
             self.assertEqual(self.request(restarted, path), images)
             self.assertEqual(self.request(restarted, "review-images/" + legacy["id"] + "/inventory"), {})
+            self.assertEqual(self.request(restarted, "learning")["entries"][0]["thumbnail"], encoded)
+
+    def test_profile_selection_is_private_and_old_windows_cannot_edit_the_new_profile(self):
+        tmp = TemporaryDirectory(dir=ROOT / "tests")
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name).resolve()
+        root, app = home / "user", home / "new"
+        previous = LocalData(home / "Atlas Ledger" / "local")
+        previous.put("prices", {"chaos": .1})
+        previous.put("learning", [dict(item_id="manual-relic", name="Relic", kind="inventory",
+                                       row=1, col=1, fingerprint="a"*82)])
+        profiles = Profiles(root, app, [home])
+        with serving(root, profiles) as server:
+            server.start_capture()
+            old_token = server.token
+            info = self.request(server, "boot")["profiles"]
+            self.assertTrue(info["pending"])
+            self.request(server, "prices", {"chaos": .8}, expected=400)
+            self.request(server, "profiles/discover", {"path": ""}, authenticated=False, expected=403)
+            self.request(server, "profiles/apply", {"active": "default"}, authenticated=False, expected=403)
+            self.request(server, "learning/export", authenticated=False, expected=403)
+            self.request(server, "learning/import", {}, authenticated=False, expected=403)
+            key = info["candidates"][0]["id"]
+            counts = self.request(server, "profiles/apply", {"imports": [key], "active": key})
+            self.assertEqual(counts["added"], 1)
+            self.request(server, "prices", {"chaos": 99}, expected=403, token=old_token)
+            self.assertEqual(self.request(server, "boot")["prices"], {"chaos": .1})
+            self.assertEqual(self.request(server, "tracking")["custom"]["manual-relic"], "Relic")
+            shared = self.request(server, "learning/export")
+            self.request(server, "learning/import", dict(shared, version=999), expected=400)
+            self.assertEqual(self.request(server, "learning/export"), shared)
+            self.request(server, "profiles/apply", {"active": "default"})
+            self.assertEqual(self.request(server, "boot")["prices"], {})
+            self.assertEqual(self.request(server, "learning/export"), shared)
+            self.assertEqual(self.request(server, "learning/import", shared)["added"], 0)
+            self.assertIs(server.scanner.learning, server.learning)
+            self.assertIs(server.capture.data, server.data)
+            self.assertIs(server.snapshots.data, server.data)
+            self.assertIs(server.tracking.data, server.data)
+            self.assertIs(server.wealth.data, server.data)
+        self.assertEqual(Profiles(root, app, [home]).active, "default")
+        self.assertEqual(previous.read("prices", {}), {"chaos": .1})

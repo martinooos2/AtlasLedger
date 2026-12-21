@@ -166,8 +166,9 @@ def _elapsed(run, idle):
 
 
 class Tracking:
-    def __init__(self, data, catalog, log=None, idle=None):
+    def __init__(self, data, catalog, log=None, idle=None, *, library=None):
         self.data, self.catalog, self.log, self.idle = data, catalog, log, idle
+        self.library = library if library is not None else data
         self.stop = Event()
         self.thread = None
         self.since = current_time().isoformat()
@@ -204,7 +205,7 @@ class Tracking:
             return self.options()
 
     def extra_names(self):
-        extras = {e["item_id"]: e["name"] for e in self.data.read("learning", [])
+        extras = {e["item_id"]: e["name"] for e in self.library.read("learning", [])
                   if e["item_id"].startswith("manual-")}
         for key in self.settings()["exclude"]:
             if key.startswith("manual-"):
