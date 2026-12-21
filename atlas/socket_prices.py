@@ -59,7 +59,7 @@ def _positive(value):
 def _get(group):
     endpoint = JEWELS if group == "UniqueJewels" else ENDPOINT
     url = f"{endpoint}?league={quote(LEAGUE)}&type={group}"
-    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.21"})
+    req = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasLedger/0.22"})
     with urlopen(req, timeout=12) as res:
         body = res.read(_LIMIT + 1)
     if len(body) > _LIMIT:

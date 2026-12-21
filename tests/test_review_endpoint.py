@@ -136,3 +136,29 @@ class ReviewEndpointTests(unittest.TestCase):
             self.assertIs(server.wealth.data, server.data)
         self.assertEqual(Profiles(root, app, [home]).active, "default")
         self.assertEqual(previous.read("prices", {}), {"chaos": .1})
+
+    def test_stash_recovery_clear_and_included_examples_end_to_end(self):
+        with TemporaryDirectory(dir=ROOT / "tests") as temp:
+            folder = Path(temp)
+            data = LocalData(folder)
+            data.put("stash/currency", dict(scan_id=str(uuid4()), when="2026-12-01T10:00:00+00:00",
+                     kind="currency", items=[dict(id="divine", name="Divine Orb", quantity=5)]))
+            with serving(folder) as server:
+                self.request(server, "stash/clear", {"confirm": True}, authenticated=False, expected=403)
+                for payload in ({}, {"confirm": False}, {"confirm": 1}, {"confirm": True, "other": 1}):
+                    self.request(server, "stash/clear", payload, expected=400)
+                self.assertEqual(self.request(server, "boot")["scans"][0]["tab"]["kind"], "currency")
+                info = self.request(server, "learning")
+                self.assertTrue(info["starter_enabled"])
+                self.assertEqual(len(info["starter"]), 14)
+                self.assertNotIn("fingerprint", json.dumps(info))
+                self.assertEqual(self.request(server, "learning/export")["entries"], [])
+                self.request(server, "learning/starter", {"enabled": "false"}, expected=400)
+                self.request(server, "learning/starter", {"enabled": False})
+                result = self.request(server, "stash/clear", {"confirm": True})
+                self.assertEqual(result["cleared"], 1)
+                self.assertEqual(result["scans"], [])
+            with serving(folder) as server:
+                self.assertEqual(self.request(server, "boot")["scans"], [])
+                self.assertFalse(self.request(server, "learning")["starter_enabled"])
+                self.assertEqual(self.request(server, "learning/starter", {"enabled": True}), info)

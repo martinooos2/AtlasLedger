@@ -71,6 +71,7 @@ class LocalApp(ThreadingHTTPServer):
         self.closing = Event()
         self.scanner = scanner
         self.catalog = scanner.reader.catalog()
+        self.starter = json.loads((ROOT / "starter-items.json").read_text(encoding="utf-8"))
         self._open_profile(profiles.folder if profiles else folder)
         self.icons = {item.id: item.icon_path for item in scanner.reader._catalog.items()}
         # The exchange lists Abyss omens under Ritual and the invitation under
@@ -85,16 +86,17 @@ class LocalApp(ThreadingHTTPServer):
 
     def _open_profile(self, folder):
         data = LocalData(folder)
+        data.restore_stash()
         library = self.profiles.library if self.profiles else data
+        self.learning = ItemLearning(data, library, starter=self.starter)
         area_log = self.area_log if self.area_log is not None else MapLog()
         capture = LiveCapture(self.scanner, data, self.window, auto_default=self.auto_default, area_log=area_log)
         tracking = Tracking(data, {item["id"]: item["name"] for item in self.catalog},
                             area_log if self.auto_default else None, IdleLog(data) if self.auto_default else None,
-                            library=library)
+                            library=library, learning=self.learning)
         self.data, self.capture, self.tracking = data, capture, tracking
         self.wealth = WealthSessions(data)
         self.ledger = Ledger(folder / "farming.jsonl")
-        self.learning = ItemLearning(data, library)
         self.scanner.learning = self.learning
         self.snapshots = Snapshots(data, tracking)
         # Other dashboard windows still carry the previous token. They must
@@ -276,6 +278,11 @@ class Handler(BaseHTTPRequestHandler):
         payload = json.loads(raw)
         if path == "/api/sync":
             return self.send(self.server.capture.sync(payload))
+        if path == "/api/stash/clear":
+            if (not isinstance(payload, dict) or set(payload) != {"confirm"}
+                    or payload["confirm"] is not True):
+                raise ValueError("Confirm clearing this profile’s saved stash readings.")
+            return self.send(self.server.capture.clear_stash())
         if path == "/api/profiles/discover" and self.server.profiles:
             if not isinstance(payload, dict) or set(payload) != {"path"}:
                 raise ValueError("Choose an Atlas Ledger folder.")
@@ -284,6 +291,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(self.server.apply_profiles(payload))
         if path == "/api/learning/import":
             return self.send(self.server.learning.import_library(payload))
+        if path == "/api/learning/starter":
+            if not isinstance(payload, dict) or set(payload) != {"enabled"}:
+                raise ValueError("Choose whether to use the included examples.")
+            return self.send(self.server.learning.set_starter(payload["enabled"]))
         if path == "/api/exit" and self.server.exit_desktop and payload == {"exit": True}:
             self.send({"ok": True})
             self.server.exit_desktop()

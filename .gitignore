@@ -13,6 +13,7 @@ Client.txt
 !templates.sha256.json
 !supplemental-templates.json
 !forgemark-templates.json
+!starter-items.json
 
 # Local configuration and Python caches
 .env

@@ -19,23 +19,11 @@ from .currency import read_currency
 from .gems import read_gems
 from .delirium import read_delirium
 from .special import read_special
-from . import review_images
+from . import review_images, stash_data
+from .stash_data import latest_tabs as _latest_tabs
 
 
 _STASH_KINDS = frozenset(TAB_ORDER)
-
-
-def _latest_tabs(scans):
-    """Same selection as latestCaptures in the UI, including explicitly empty tabs."""
-    latest = {}
-    for index, scan in enumerate(scans):
-        tab = scan.get("tab")
-        if not tab or tab.get("kind") in (None, "unknown", "inventory"):
-            continue
-        kind = tab["kind"]
-        if kind not in latest or "items" in tab or "items" not in scans[latest[kind]]["tab"]:
-            latest[kind] = index
-    return latest
 
 
 def _write_json(dest, value):
@@ -163,9 +151,19 @@ class LocalData:
         with self.lock:
             _write_json(self.folder / (name + ".json"), value)
 
+    def restore_stash(self):
+        """Reconcile saved tabs once when opening this profile."""
+        with self.lock:
+            return stash_data.restore(self)
+
+    def clear_stash(self):
+        """Forget current stash readings, retaining inventory and session history."""
+        with self.lock:
+            return stash_data.clear(self)
+
     def _mirror(self, scan, kind, *, missing_only=False):
-        # These are disposable views of scans.json. Only known internal keys
-        # choose filenames, never a tab label, item name or screenshot path.
+        # Only known internal keys choose filenames, never a tab label,
+        # item name or screenshot path.
         if kind == "inventory":
             panel = scan.get("inventory")
             dest = self.folder / "inventory.json"
@@ -177,14 +175,10 @@ class LocalData:
         if not panel:
             return
         with suppress(OSError):
-            if missing_only and dest.exists():
+            stash_data.check_path(dest.parent, directory=True)
+            if stash_data.check_path(dest) and missing_only:
                 return
-            snapshot = dict(scan_id=scan.get("id"), when=scan.get("when"))
-            for key in ("method", "file_modified"):
-                if key in scan:
-                    snapshot[key] = scan[key]
-            snapshot.update(panel)
-            _write_json(dest, snapshot)
+            _write_json(dest, stash_data.snapshot(scan, panel))
 
     def append(self, capture):
         with self.lock:

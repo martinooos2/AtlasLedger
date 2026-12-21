@@ -148,6 +148,10 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
     $('#selection').textContent=selected.size+' / '+kinds.length;
     $('#editTabs').hidden=false;
     $('#fix').hidden=test||!kinds.length;
+    const saved=kinds.filter(k=>k!=='inventory').length;
+    $('#savedStash').hidden=test||!saved;
+    $('#savedStash').textContent=saved+' stash page'+(saved===1?'':'s')+' saved · F8 to update';
+    $('#clearStash').hidden=test||!Object.keys(loc).some(k=>k!=='inventory');
     tabStats={}; const allRows=[];
     const newest=dataSet().at(-1)?.id;
     const pages=kinds.filter(k=>runePages.includes(k));
@@ -734,7 +738,9 @@ const {wireDashboard,renderStash,clearRowSelection,revealSnapshot}=(()=>{
       setRefreshing(true);
       try{
         await priceQueue;
+        const previous=db.scans;
         const fresh=await api('boot'), all=$('#all').checked||!wholeSet().length;
+        if(previous!==db.scans)return;
         for(const k of ['tabs','scans','market','tab_colors','preferences'])db[k]=fresh[k];
         prices=Object.assign(Object.create(null),fresh.prices);
         market=!!db.market&&(db.preferences?.market??true);

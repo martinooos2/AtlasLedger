@@ -65,8 +65,10 @@
       <div id="tabsPane">
         <label class="all"><input type="checkbox" id="all" checked>All tabs<span id="selection" class="muted"></span></label>
         <div id="tabList"></div>
+        <p id="savedStash" hidden></p>
         <button class="link sideAction" id="editTabs" hidden><span data-icon="pencil"></span>Edit synced tabs</button>
         <button class="link sideAction" id="fix"><span data-icon="check"></span>Review a tab</button>
+        <button class="link sideAction" id="clearStash" hidden><span data-icon="bin"></span>Clear stash data</button>
         <div id="sideHelp"></div>
       </div>
       <div id="snapshotsPane" hidden>
@@ -198,7 +200,7 @@
   <div id="histstats" class="panel"></div>
   <div class="scroll"><table id="entries"><thead><tr><th>Strategy</th><th>Saved</th><th>Runs</th><th>Minutes</th><th>Costs</th><th>Net div</th><th>Div / h</th><th></th></tr></thead><tbody></tbody></table></div>
 </main>
-<footer><span>Atlas Ledger &nbsp; / &nbsp; 0.21</span><span id="foot">Scan history · scans.json</span></footer>
+<footer><span>Atlas Ledger &nbsp; / &nbsp; 0.22</span><span id="foot">Scan history · scans.json</span></footer>
 <dialog id="dialog"><div class="spread"><h2 id="dtitle"></h2><button class="circle" id="close" aria-label="Close dialog">×</button></div><div id="body"></div></dialog>
 <datalist id="catalog"></datalist>
 </body></html>

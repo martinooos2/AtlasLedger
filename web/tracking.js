@@ -155,7 +155,11 @@ const {openTracking,openReview,checkMatch,reviewBadge}=(()=>{
       '<label><input type="checkbox" id="flaggedOnly"> Flagged only</label></div>'+
       '<div id="reviewRows"></div><small id="reviewInfo"></small></div>'+
       '<div id="learningLibrary" hidden>'+
-      '<p>All profiles share this library. Importing keeps your existing examples. Exports include item names, icon signatures, slot positions and thumbnails with stack counts hidden. They exclude profile names, scan history and full screenshots.</p>'+
+      '<div id="starterLibrary" hidden><label><input id="useStarter" type="checkbox">Use built-in examples</label>'+
+      '<details><summary id="starterCount"></summary><div id="starterRows"></div></details>'+
+      '<p>These examples work automatically. Your own lessons take priority. You can turn off the built-in examples for all profiles.</p></div>'+
+      '<h3>Your learning library</h3>'+
+      '<p>All profiles share your lessons. Exports include only your own examples, with stack counts hidden. They exclude profile names, scan history and full screenshots.</p>'+
       '<div class="line"><button id="exportLearning">Export learning library</button>'+
       '<button id="importLearning">Import learning library</button><span class="muted">JSON · up to 32 MiB</span>'+
       '<input type="file" id="learningFile" hidden accept=".json,application/json" aria-label="Learning library JSON"></div>'+
@@ -207,17 +211,30 @@ const {openTracking,openReview,checkMatch,reviewBadge}=(()=>{
     }
     const library=$('#learningLibrary'), lessonRows=$('#learnedRows'), status=$('#learningStatus');
     const input=$('#learningFile'), dialog=$('#dialog'), urls=new Map();
+    const starter=$('#starterRows'), useStarter=$('#useStarter');
     function releaseLessons(){
       for(const url of urls.values())URL.revokeObjectURL(url);
       urls.clear();
       lessonRows.replaceChildren();
+      starter.replaceChildren();
     }
     dialog.addEventListener('close',releaseLessons,{once:true});
     function lessons(){
       if(!dialog.open||!library.isConnected)return;
-      $('#lessonCount').textContent=examples(learned.entries.length)+' saved';
+      const included=learned.starter||[];
+      $('#lessonCount').textContent=learned.entries.length+' personal'+
+        (included.length?' · '+included.length+' built in'+(learned.starter_enabled?'':' (off)'):'');
       if(library.hidden)return;
       releaseLessons();
+      $('#starterLibrary').hidden=!included.length;
+      useStarter.checked=!!learned.starter_enabled;
+      $('#starterCount').textContent='View '+examples(included.length);
+      starter.innerHTML=included.map(e=>'<div class="line"><button type="button" class="reviewThumb" disabled>—</button>'+
+        '<div>'+esc(e.name)+'<small>'+esc(e.kind==='inventory'?'Inventory':labels[e.kind]+' · '+location(e))+'</small></div></div>').join('');
+      starter.querySelectorAll('.reviewThumb').forEach((button,index)=>{
+        const e=included[index];
+        slotImage(button,e.thumbnail,urls,'starter-'+index,'Included example for '+e.name);
+      });
       lessonRows.innerHTML=learned.entries.map(e=>'<div class="line">'+
         '<button type="button" class="reviewThumb" disabled aria-label="Saved thumbnail unavailable" title="Saved thumbnail unavailable">—</button>'+
         '<div>'+cell({id:e.item_id,name:e.name})+
@@ -237,13 +254,20 @@ const {openTracking,openReview,checkMatch,reviewBadge}=(()=>{
     }
     $('#viewReadings').onclick=()=>mode(false);$('#viewLearned').onclick=()=>mode(true);
     async function libraryAction(action){
-      const buttons=$$('#viewReadings, #viewLearned, #exportLearning, #importLearning, #learnedRows [data-forget]');
+      const buttons=$$('#viewReadings, #viewLearned, #exportLearning, #importLearning, #useStarter, #learnedRows [data-forget]');
       buttons.forEach(b=>b.disabled=true);
       error.textContent=status.textContent='';
       try{await action();}
       catch(err){error.textContent=err.message;}
       finally{buttons.forEach(b=>b.disabled=false);}
     }
+    useStarter.onchange=()=>libraryAction(async()=>{
+      try{
+        learned=await api('learning/starter',{enabled:useStarter.checked});
+        status.textContent='Built-in examples '+(learned.starter_enabled?'enabled':'disabled')+' for future scans.';
+        lessons();
+      }finally{useStarter.checked=!!learned.starter_enabled;}
+    });
     $('#exportLearning').onclick=()=>libraryAction(async()=>{
       const count=await exportLibrary();
       status.textContent='Download started for '+examples(count)+'.';

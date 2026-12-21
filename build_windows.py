@@ -16,7 +16,7 @@ BUILD = ROOT / "build" / "portable"
 NAME = "Atlas Ledger"
 EXAMPLES = ("calibration", "loot_test", "grotto_test", "fortress_test",
             "mire_test", "crop_test", "market", "tabs")
-GUIDE = """Atlas Ledger 0.21   |   Windows
+GUIDE = """Atlas Ledger 0.22   |   Windows
 
 Open and exit
 
@@ -59,6 +59,16 @@ Set up your stash
    Standard, Quad and Tablets show layout estimates only.
 
 Stash > Tabs
+
+Saved stash pages reopen automatically with their original scan times.
+Press F8 on changed pages to refresh them. Restoring a saved page does
+not create new map loot.
+
+Clear stash data asks for confirmation before removing the active
+profile's stash readings and temporary stash previews. This resets
+checklist progress. Inventory, map loot, learned items, sessions, prices
+and settings stay intact. If a wealth session is running, scan the
+relevant stash tabs again before closing it.
 
 Click a tab name to isolate it or check several tabs to combine them.
 Edit synced tabs changes local names and colors. Use Review a tab for
@@ -163,6 +173,11 @@ Auto-scan controls inventory reads. Exit stops both scanning and map timing.
 
 Review matches
 
+Atlas Ledger includes 14 built-in examples for Essences, tablets and
+Tasalio's Rhythm. They work automatically. Your own lessons take priority.
+Under Learned items you can inspect these examples or turn them off for
+all profiles. Only personal examples go into your library export.
+
 Compare the original slot and its stack digits with the suggested icon and
 quantity. New inventory scans, inventory imports and F8 stash scans include
 small previews. Scans before 0.20 have no previews. Clear Flagged
@@ -252,7 +267,7 @@ def source_files():
     for name in (".gitignore", "app.py", "build_windows.py", "setup_data.py",
                  "Start Atlas Ledger.cmd", "README.md", "requirements.txt", "requirements-build.txt",
                  "LICENSE", "LICENSE-EXCEPTION", "templates.sha256.json", "supplemental-templates.json",
-                 "forgemark-templates.json", "vendor/README.md"):
+                 "forgemark-templates.json", "starter-items.json", "vendor/README.md"):
         yield ROOT / name
     for pattern in ("atlas/*.py", "tests/*.py", "vendor/truediv/*.py",
                     "web/*.css", "web/*.js", "web/index.html", "web/mark.svg"):
@@ -267,7 +282,7 @@ def main():
     dest = args.out.resolve() / NAME
     if dest.exists():
         parser.error(f"{dest} already exists. Use --out with a new parent to protect any saved sessions.")
-    assets = ("web", "data", "supplemental-templates.json", "forgemark-templates.json")
+    assets = ("web", "data", "supplemental-templates.json", "forgemark-templates.json", "starter-items.json")
     if not all((ROOT / path).is_file() for path in ("data/cache/catalog.json",
                                                    "data/supplement/ravens-reflection.webp",
                                                    "data/supplement/breachstone.png",

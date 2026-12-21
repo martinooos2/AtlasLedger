@@ -103,6 +103,36 @@ class LiveTests(TestCase):
         self.assertFalse(self.window.probes)
         self.assertTrue(self.live._jobs.empty())
 
+    def test_clear_discards_queued_f8_resets_checklist_and_allows_next_press(self):
+        self.live.sync({"action": "start", "targets": ["currency", "runes"]})
+        self.press_f8()
+        self.assertEqual(self.live.status()["sync"]["completed"], ["currency"])
+        self.window.down = True
+        self.poll()
+        before = self.live._generation
+        result = self.live.clear_stash()
+        self.assertEqual(result["cleared"], 1)
+        self.assertEqual(result["capture"]["stash_revision"], 1)
+        self.assertEqual(result["capture"]["sync"], dict(phase="idle", targets=["currency","runes"], completed=[]))
+        self.assertEqual(before, self.live._generation)
+        self.finish()
+        self.assertEqual(self.data.read("scans", []), [])
+        self.window.down = False
+        self.poll()
+        self.press_f8()
+        self.assertEqual(len(self.data.read("scans", [])), 1)
+
+    def test_f8_already_in_reader_cannot_undo_clear(self):
+        def clear_during_ocr(frame):
+            self.live.clear_stash()
+            return self.read(frame)
+
+        self.scanner.scan_stash.side_effect = clear_during_ocr
+        self.press_f8()
+        self.assertEqual(self.data.read("scans", []), [])
+        self.assertIsNone(self.live.status()["last_id"])
+        self.assertFalse((self.data.folder / "stash/currency.json").exists())
+
     def test_f8_only_reads_the_stash_on_each_new_press(self):
         for n in (1, 2):
             self.window.down = True

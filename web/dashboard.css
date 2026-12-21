@@ -94,6 +94,11 @@ nav button:hover:enabled{color:white}
 #tabList .unscanned small{margin-left:auto;white-space:nowrap}
 .tabAmount{font-size:14px;font-weight:500;margin-left:auto;white-space:nowrap}
 #workspace .sideAction{display:flex;gap:9px;align-items:center;margin:10px 0 0;padding:4px 2px;font-size:14px;font-weight:500}
+#savedStash{font-size:12px;margin:10px 2px 0}
+#workspace #clearStash,#confirmStashClear strong{color:var(--red)}
+#workspace #clearStash:hover{color:#ffb1b1}
+#body #confirmStashClear #okAction{background:#a23538;border-color:#bb494e;color:white}
+#body #confirmStashClear #okAction:enabled:hover{background:#bc393d}
 #workspace #sideHelp{display:block;border:0;margin:8px 0 0;padding:0;color:#aaa}
 #sideHelp:empty{display:none}
 #sideHelp .layoutOnly{margin:0 0 4px}

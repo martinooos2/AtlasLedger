@@ -4,7 +4,7 @@ Atlas Ledger is a local Path of Exile 2 stash and farming tracker for Windows. I
 
 [Build from source](#development) · [Package the Windows app](#portable-windows-build) · [Source layout](#source-layout) · [License](#license)
 
-Version 0.21 keeps your learned items and their thumbnails across upgrades. Import older installations as separate profiles, then share a learning library with a friend without sharing your scan history. Auto-scan tracks inventory only. Press **F8** to refresh a stash tab.
+Version 0.22 includes 14 built-in recognition examples and restores saved stash pages on launch. Use **Stash → Tabs → Clear stash data** to remove those readings from the current profile. Auto-scan tracks inventory only. Press **F8** to refresh a stash tab.
 
 The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Your profiles stay on this computer under your Windows account.
 
@@ -47,6 +47,10 @@ File imports work independently of live capture. Open **…** at the end of the 
 ## Tabs and item values
 
 In **Stash → Tabs**, click a tab name to isolate it or combine locations with their checkboxes. Clear **Inventory** for stash alone. Use **Edit synced tabs** for local names and colors. **Review a tab** lets you correct the latest personal reading.
+
+The app saves each F8 reading in the active profile. It restores the last usable balance for each layout on startup, including tabs you scanned empty. If a reading is missing from the scan log, Atlas Ledger checks the matching file in `stash/`. Restoring a page keeps its original scan time and adds no map loot. Refresh changed tabs with **F8** after moving items.
+
+**Clear stash data** asks for confirmation before removing saved stash readings, previous stash balances and temporary stash previews from the active profile. This stops any checklist in progress and clears its completion marks. Inventory, map loot, learned examples, prices, settings, active and saved sessions, and other profiles stay intact. The total may still include inventory. Scan the relevant tabs again before closing an active wealth session.
 
 Search by item name or open **Filters** for category, price status and minimum total in div. **Group by tab** organizes holdings by location. Click column headings to sort, check item rows to change **Selected total**, or click a price to override the unit rate.
 
@@ -93,6 +97,8 @@ The percentage is icon similarity. **Flagged only** shows unresolved slots, low 
 Enter the item and quantity. **Save** corrects this slot. **Teach** also saves a compact visual signature locally so later matches can reuse the name. The count is read again every time. An unknown quantity still needs review. Stash examples require the same layout and slot. Inventory examples can move. Only new, readable single-slot scans have signatures. **Learned items → Forget** stops future matching without reversing saved corrections. A manually edited snapshot has its own item list.
 
 ### Back up or share learned items
+
+The app automatically uses the 14 built-in examples in [starter-items.json](starter-items.json) for ten Essence slots, three tablets and Tasalio’s Rhythm. Each example contains an item label, an icon signature, a thumbnail with the count area masked and, for Essences, a fixed stash slot. The scanner still reads quantities separately. Examples help recognize items and supply no price or quantity. Your own lessons take priority. You can turn off **Use built-in examples** in **Learned items** for all profiles. Exports contain only your personal library.
 
 Open **Stash → Review matches → Learned items**. **Teach** keeps a separate copy of the slot thumbnail when available. It stays with the lesson after a scan expires. Migration recovers previews still present in the old cache. If a preview is already gone, the learned signature still works. **Forget** removes the example and its saved thumbnail from all profiles.
 

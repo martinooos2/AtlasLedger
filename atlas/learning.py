@@ -96,14 +96,30 @@ def _inventory_count(engine, cell, item_id):
 
 
 class ItemLearning:
-    def __init__(self, data, library=None):
+    def __init__(self, data, library=None, *, starter=()):
         self.data = data
         self.library = data if library is None else library
+        # Release examples are a read-only fallback, never imported into the
+        # user's library. Personal labels keep priority even across upgrades.
+        self.starter = starter
+
+    def included(self):
+        return self.starter if self.starter and self.library.read("starter_enabled", True) is True else ()
+
+    def set_starter(self, enabled):
+        if type(enabled) is not bool:
+            raise ValueError("Choose whether to use the included examples.")
+        self.library.put("starter_enabled", enabled)
+        return self.state()
 
     def state(self):
         keys = ("id", "item_id", "name", "kind", "row", "col", "scan_id", "when", "thumbnail")
-        return {"entries": [{key: entry[key] for key in keys if key in entry}
-                            for entry in self.library.read("learning", [])]}
+        def display(entries):
+            return [{key: entry[key] for key in keys if key in entry} for entry in entries]
+        result = {"entries": display(self.library.read("learning", []))}
+        if self.starter:
+            result.update(starter=display(self.starter), starter_enabled=bool(self.included()))
+        return result
 
     def export_library(self):
         return library.export_library(self.library)
@@ -167,6 +183,9 @@ class ItemLearning:
         """Attach teachable signatures and apply only explicit saved labels."""
         entries = [(e, bytes.fromhex(e["fingerprint"])) for e in self.library.read("learning", [])
                    if e["kind"] == kind and library.SIGNATURE.fullmatch(e.get("fingerprint", ""))]
+        personal = {library.lesson_key(e) for e, _ in entries}
+        starter = [(e, bytes.fromhex(e["fingerprint"])) for e in self.included()
+                   if e["kind"] == kind and library.lesson_key(e) not in personal]
         for item in items:
             if item.get("ignored") or item.get("span_rows", 1) != 1 or item.get("span_cols", 1) != 1:
                 continue
@@ -175,6 +194,8 @@ class ItemLearning:
             if signature:
                 item["fingerprint"] = signature.hex()
                 match = _match(item, cell, signature, entries, kind)
+                if not match and starter:
+                    match = _match(item, cell, signature, starter, kind)
                 if match:
                     score, entry = match
                     # Preserve counts confirmed independently on this frame.

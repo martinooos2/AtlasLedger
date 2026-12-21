@@ -30,6 +30,7 @@ class LiveCapture:
         self._threads = []
         self._generation = 0
         self._sync_generation = 0
+        self._stash_floor = 0
         self._sync_home = None
         targets = data.read("sync", list(SYNC_TABS))
         if not self._valid_targets(targets):
@@ -38,7 +39,7 @@ class LiveCapture:
         self._status = dict(available=self.window.available, auto=auto, active=False,
                             hideout=None, scanning=False, inventory_check=None,
                             sync=dict(phase="idle", targets=targets, completed=[]),
-                            state="idle", message="", count=0, last_id=None, revision=0)
+                            state="idle", message="", count=0, last_id=None, revision=0, stash_revision=0)
         self._next_focus = 0
         self._held = False
         self._watch = StashWatch()
@@ -63,6 +64,18 @@ class LiveCapture:
     def status(self):
         with self._lock:
             return self._status.copy()
+
+    def clear_stash(self):
+        """Invalidate F8 jobs captured before confirmation, including reads still in progress."""
+        with self._lock:
+            result = self.data.clear_stash()
+            self._sync_generation += 1
+            self._stash_floor = self._sync_generation
+            self._sync_home = None
+            batch = dict(self._status["sync"], phase="idle", completed=[])
+            self._update(sync=batch, state="idle", message="", last_id=None,
+                         stash_revision=self._status["stash_revision"] + 1)
+            return dict(result, scans=self.data.read("scans", []), capture=self._status.copy())
 
     def _inventory_check(self, text):
         """Last meaningful result, retained across Alt-Tab. Called under the status lock."""
@@ -279,7 +292,8 @@ class LiveCapture:
         if self._stop.is_set():
             return False
         if method == "F8":
-            return True
+            # Ordinary checklist changes do not discard a deliberate F8 press.
+            return generation >= self._stash_floor
         # Check the area again before consuming a queued image and before saving.
         return (method in (_OPEN, _DUMP) and generation == self._generation
                 and self._check_area(self._hideout_pid))

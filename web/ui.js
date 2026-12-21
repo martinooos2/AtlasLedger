@@ -247,6 +247,7 @@ function gameCapture() {
   const toggle=$('#autoScan'), status=$('#captureStatus'), hint=$('#captureHint');
   let reading=false, posting=false, retry=false, timeout;
   let seen=db.scans.some(scan=>scan.id===db.capture.last_id)?db.capture.last_id:null;
+  let seenStash=db.capture.stash_revision;
   $('#liveScan').hidden=false;
   const syncButton=$('#sync'), progress=$('#syncProgress');
   const possible=db.sync_tabs;
@@ -343,8 +344,8 @@ function gameCapture() {
     return !importBusy && !busy && !saving && !$('#dialog').open &&
       !document.activeElement?.matches('[data-price],#pairs select');
   }
-  async function fetchScans(id) {
-    if (!id || id===seen || !canRefresh()) return;
+  async function fetchScans(id,stashRevision) {
+    if (((!id || id===seen)&&stashRevision===seenStash) || !canRefresh()) return;
     const previous=db.scans, scans=await api('scans');
     // Imports and corrections replace the array. Retry if either completed
     // during the fetch so their newer data cannot be lost to a slow response.
@@ -353,12 +354,13 @@ function gameCapture() {
     const includeAll=!live || !previous.length || !wholeSet().length || $('#all').checked;
     db.scans=scans;
     $('#dataset').value='live';
-    if (!live) clearRowSelection();
+    if (!live||stashRevision!==seenStash) clearRowSelection();
     selected=new Set(wholeSet().filter(kind=>includeAll || selected.has(kind)));
     renderStash();
     if (current()==='farm') renderPair();
     if (current()==='history') {refreshWealth(); refreshActivity();}
     seen=id;
+    seenStash=stashRevision;
   }
   async function refresh() {
     clearTimeout(timeout);
@@ -368,7 +370,7 @@ function gameCapture() {
       const state=await api('capture');
       if (posting || state.revision<db.capture.revision) return;
       if (retry || state.revision!==db.capture.revision) display(state);
-      await fetchScans(state.last_id);
+      await fetchScans(state.last_id,state.stash_revision);
       retry=false;
     } catch {
       retry=true;
@@ -379,6 +381,42 @@ function gameCapture() {
       if (!document.hidden && !posting) timeout=setTimeout(refresh,retry?4000:db.capture.scanning?250:1000);
     }
   }
+  $('#clearStash').onclick=()=>{
+    if(importBusy||busy||saving){notify('Finish your current import or save before clearing stash data.',true);return;}
+    const profile=db.profiles?.profiles.find(p=>p.id===db.profiles.active);
+    const target=profile?'“'+esc(profile.name)+'”':'this ledger';
+    const dialog=$('#dialog');
+    modal('Clear stash data?','<div id="confirmStashClear">'+
+      '<p>Are you sure you want to delete all saved stash readings and their previews for '+target+'? This also resets your sync checklist.</p>'+
+      '<p>Inventory, map loot, learned items, sessions, prices and settings will stay intact.</p>'+
+      '<p><strong>This cannot be undone.</strong> Press F8 on each tab to record it again.</p>'+
+      '<div class="line actions"><button id="cancelAction">Cancel</button><button id="okAction">Clear stash data</button></div>'+
+      '<p class="alert" role="alert"></p></div>');
+    const cancel=$('#cancelAction'), confirm=$('#okAction'), close=$('#close');
+    cancel.onclick=()=>dialog.close();
+    cancel.focus();
+    confirm.onclick=async()=>{
+      if(confirm.disabled)return;
+      const block=e=>e.preventDefault();
+      dialog.addEventListener('cancel',block);
+      confirm.disabled=cancel.disabled=close.disabled=true;
+      try{
+        const result=await api('stash/clear',{confirm:true});
+        db.scans=result.scans;
+        seen=result.capture.last_id;
+        seenStash=result.capture.stash_revision;
+        display(result.capture);
+        dialog.close();
+        selectAll();
+        notify('Stash data cleared. Press F8 on a tab to record it again.');
+      }catch(err){
+        $('#confirmStashClear .alert').textContent=err.message;
+      }finally{
+        dialog.removeEventListener('cancel',block);
+        confirm.disabled=cancel.disabled=close.disabled=false;
+      }
+    };
+  };
   display(db.capture);
   if (!db.capture.available) return;
   toggle.onclick=async()=>{
@@ -884,7 +922,8 @@ function wire() {
     '<p>Closing the dashboard leaves the scanner running. Use Exit in the app or right-click the Atlas Ledger tray icon and choose Exit Atlas Ledger.</p>':'')+
     '<h3>Optional · Import inventory</h3><p>In Stash, use <b>Import scans</b>, drop a full-size screenshot or paste with Ctrl+V. These imports and <b>Watch folder</b> read inventory only.</p>'+
     '<p>To watch a folder in Edge or Chrome, select a dedicated game screenshot folder. Existing images are skipped. New or modified PNGs and JPEGs are processed locally while this page is open. Browser background throttling can delay imports. Use Stop watching to disconnect.</p>'+
-    '<h3>2 · Review the subtotal</h3><p>Click a tab to show just that tab. Use checkboxes to combine tabs. Click a price to set a div override. The graph values captured quantities at the selected rates. Earlier totals can be lower if some tabs had not yet been scanned. One Divine Orb always counts as 1 div. If 50 Chaos buy 1 div, for example, enter 0.02 for each Chaos. The saved market snapshot has a fixed date and does not update automatically. Refresh both sides of any transfer or deselect one to avoid counting moved items twice.</p>'+
+    '<h3>2 · Review the subtotal</h3><p>Saved stash pages reopen automatically. Press F8 on each page that has changed. Use <b>Stash → Tabs → Clear stash data</b> to remove this profile’s stash readings and previews after confirming. Inventory, map loot, learned items, sessions, prices and settings stay intact.</p>'+
+    '<p>Click a tab to show just that tab. Use checkboxes to combine tabs. Click a price to set a div override. The graph values captured quantities at the selected rates. Earlier totals can be lower if some tabs had not yet been scanned. One Divine Orb always counts as 1 div. If 50 Chaos buy 1 div, for example, enter 0.02 for each Chaos. The saved market snapshot has a fixed date and does not update automatically. Refresh both sides of any transfer or deselect one to avoid counting moved items twice.</p>'+
     '<p>For <b>GEM</b>, sort by <b>Gem Level</b> and scroll to the top. Clear the filters or select <b>Uncut</b>. Only visible level 20 (XX) Uncut Skill and Spirit Gems count. Use <b>Stash → … → Refresh GEM + Conquerors prices</b> for both gem types, Sanguar materials, Bloodvials, signets and other Conqueror drops.</p>'+
     '<p>Press F8 on each of the <b>Fragments</b>, <b>Breach</b> and <b>Expedition</b> tabs you want to scan. In Fragments, open the <b>Fragments</b> page. Tablets and Trials are excluded. In Breach, open <b>Catalysts</b>. This includes regular and refined catalysts and the three slots above them. Wombgifts are excluded.</p>'+
     '<p>Under <b>Stash → …</b>, choose <b>Refresh Fragments + Breach prices</b> to update both tabs together. Choose <b>Refresh Expedition prices</b> for Expedition and Verisium items.</p>'+
@@ -894,7 +933,7 @@ function wire() {
     '<h3>3 · Review your loot and wealth</h3><p>Map loot comes from inventory only. With Auto-scan on, open your stash within ten minutes of returning to the hideout. Sessions groups repeated visits to each map and ranks your biggest drops. Click a drop to see the snapshot. Map loot groups readings by map, including Expedition logbooks. All inventory scans includes repeats, deposits and unlinked visits. The app remembers your view.</p>'+
     '<p>The desktop app uses local game area times and the Windows idle timer. Tracking settings controls the idle threshold and supplies excluded from map loot. With no game log, timings are estimates. Waystones and tablets never incur automatic costs. Exit stops tracking.</p>'+
     '<p>In <b>Review matches</b>, compare the original slot and stack digits with the suggested icon and quantity. New inventory scans, inventory imports and F8 stash scans include previews. Scans from before 0.20 have none. Clear <b>Flagged only</b> to inspect other matches.</p>'+
-    '<p><b>Save</b> corrects one reading. <b>Teach</b> also remembers a new icon signature locally. Counts are read again each time. Teach keeps a thumbnail when available, even after the scan expires. Use <b>Learned items</b> to export a learning library, import trusted examples or forget an item. Check custom labels before sharing.</p>'+
+    '<p><b>Save</b> corrects one reading. <b>Teach</b> also remembers a new icon signature locally. Counts are read again each time. Teach keeps a thumbnail when available, even after the scan expires. In <b>Learned items</b> you can view or disable the built-in examples, export your own library, import trusted examples or forget an item. Your own lessons take priority. Check custom labels before sharing.</p>'+
     '<p>Loot uses the previous inventory scan, even when hidden. Each stack counts once when first seen. Only increases count in the same slot. Deposits add nothing. Moving items between slots can make them look new. Open Excluded to check carried quantities.</p>'+
     '<p>For a wealth session, press F8 on each tracked stash page and refresh your inventory before starting. Repeat before saving to account for transfers. Totals include all tracked panels regardless of your sidebar filters.</p>'+
     '<p>Choose <b>Save &amp; end session</b> to finish before starting another. Confirm a partial save to keep the starting balances of pages you haven’t refreshed. With no new readings, only the opening balance and time are saved. Session files are in your sessions folder. Test scans stay separate.</p>'+
@@ -919,7 +958,8 @@ async function boot() {
   for (const [key,scans] of Object.entries(db.map_tests)) {
     if(scans.length) $('#dataset').add(new Option(scans[0].label,key));
   }
-  if(!db.scans.length&&db.calibration.length) $('#dataset').value='test';
+  // An empty profile (including after a clear) should always show its own balance.
+  $('#dataset').value='live';
   market=!!db.market && (db.preferences?.market??true);
   marketControls();wire();selectAll();renderPair();recalc();gameCapture();
 }
