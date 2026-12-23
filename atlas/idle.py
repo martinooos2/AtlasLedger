@@ -1,4 +1,4 @@
-"""AFK timing from the Windows session's idle duration. No input events."""
+"""AFK timing from the desktop session's idle duration. No input events."""
 import ctypes as ct
 from datetime import datetime, timedelta, timezone
 import os
@@ -8,10 +8,42 @@ class _LastInputInfo(ct.Structure):
     _fields_ = [("cbSize", ct.c_uint32), ("dwTime", ct.c_uint32)]
 
 
+class _SaverInfo(ct.Structure):  # XScreenSaverInfo
+    _fields_ = [("window", ct.c_ulong), ("state", ct.c_int), ("kind", ct.c_int),
+                ("til_or_since", ct.c_ulong), ("idle", ct.c_ulong), ("event_mask", ct.c_ulong)]
+
+
+_x11 = None
+
+
+def _x11_idle():
+    """Idle milliseconds from the X screen saver extension, on a connection of its own."""
+    global _x11
+    if _x11 is None:
+        xlib, saver = ct.CDLL("libX11.so.6"), ct.CDLL("libXss.so.1")
+        xlib.XOpenDisplay.restype = ct.c_void_p
+        xlib.XOpenDisplay.argtypes = [ct.c_char_p]
+        xlib.XDefaultRootWindow.restype = ct.c_ulong
+        xlib.XDefaultRootWindow.argtypes = [ct.c_void_p]
+        saver.XScreenSaverQueryInfo.argtypes = [ct.c_void_p, ct.c_ulong, ct.POINTER(_SaverInfo)]
+        xlib.XInitThreads()
+        display = xlib.XOpenDisplay(None)
+        if not display:
+            raise OSError("No X display.")
+        _x11 = saver, display, xlib.XDefaultRootWindow(display)
+    saver, display, root = _x11
+    info = _SaverInfo()
+    return info.idle if saver.XScreenSaverQueryInfo(display, root, ct.byref(info)) else None
+
+
 def idle_seconds():
     """Return seconds without system input, or None if the timer is unavailable."""
     if os.name != "nt":
-        return None
+        try:
+            idle = _x11_idle() if os.environ.get("DISPLAY") else None
+        except (AttributeError, OSError):
+            return None
+        return None if idle is None else idle / 1000
     try:
         info = _LastInputInfo(ct.sizeof(_LastInputInfo), 0)
         if not ct.windll.user32.GetLastInputInfo(ct.byref(info)):

@@ -291,7 +291,7 @@ python3.12 -m venv .venv
 .venv/bin/python -B app.py
 ```
 
-Atlas Ledger finds `Client.txt` in the Steam libraries of the current user. For another install, start with `--client-log "/path/to/Path of Exile 2/logs/Client.txt"`. The tray icon and the idle timer are Windows-only.
+Atlas Ledger finds `Client.txt` in the Steam libraries of the current user. For another install, start with `--client-log "/path/to/Path of Exile 2/logs/Client.txt"`. The idle timer uses the X screen saver library (`libXss`). The tray icon is Windows-only.
 
 ### Prices in source and Docker builds
 
