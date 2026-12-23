@@ -241,9 +241,12 @@ class GameWindow:
                 pass
         return None
 
+    def _pressed(self):
+        return bool(self._api.GetAsyncKeyState(_F8) & 0x8000)
+
     def f8_down(self):
         """Latch the focused game on press. Refocusing while held is not a new press."""
-        if not self.available or not (self._api.GetAsyncKeyState(_F8) & 0x8000):
+        if not self.available or not self._pressed():
             self._f8_held = False
             self._f8_window = None
             return False
@@ -255,8 +258,7 @@ class GameWindow:
             self._f8_window = None
         return self._f8_window is not None
 
-    def grab(self, token, box=None):
-        """Return the requested client area only if this exact window stayed active."""
+    def _checked(self, token, box):
         if not self.available or not isinstance(token, Window):
             raise CaptureError(_WINDOW_CHANGED)
         if box is None:
@@ -266,6 +268,11 @@ class GameWindow:
                 or not 0 <= box[0] < box[2] <= token.width
                 or not 0 <= box[1] < box[3] <= token.height):
             raise CaptureError("The requested scan is outside the game window.")
+        return box
+
+    def grab(self, token, box=None):
+        """Return the requested client area only if this exact window stayed active."""
+        box = self._checked(token, box)
         try:
             with _physical_pixels(self._api):
                 if _active(self._api) != token:

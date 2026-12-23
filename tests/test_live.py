@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from PIL import Image
 
@@ -203,6 +203,9 @@ class LiveTests(TestCase):
             with path.open("a") as out:
                 out.write(f"2026/12/20 18:05:04 456 12ab [{level} Client {pid}] {message}\n")
         entering = 'Generating level 65 area "HideoutLimestone" with seed 1'
+        pids = patch("atlas.maplog._LOG_PIDS", True)  # Windows process numbers on any system.
+        pids.start()
+        self.addCleanup(pids.stop)
         self.live.area_log = MapLog(path)
         self.live.set_auto(True)
         self.window.header = False

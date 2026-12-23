@@ -363,8 +363,11 @@ def main():
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--data-dir", type=Path, help="Use an isolated folder instead of the shared profile")
     parser.add_argument("--calibrate", nargs="+", type=Path, metavar="PNG")
+    parser.add_argument("--client-log", type=Path, metavar="TXT",
+                        help="The game's logs/Client.txt if it is not found automatically")
     args = parser.parse_args()
     folder = args.data_dir or user_folder()
+    area_log = MapLog(args.client_log) if args.client_log else None
     if sys.platform == "win32" and getattr(sys, "frozen", False) and not args.no_browser and not args.calibrate:
         from atlas.desktop import LaunchEvent, run_desktop
         with LaunchEvent(folder) as launch:
@@ -372,7 +375,7 @@ def main():
                 launch.reopen()
                 return
             profiles = None if args.data_dir else Profiles(folder, APP_DIR)
-            with LocalApp(folder, Scanner(ROOT), args.port, auto_default=True, profiles=profiles) as http:
+            with LocalApp(folder, Scanner(ROOT), args.port, auto_default=True, area_log=area_log, profiles=profiles) as http:
                 http.start_capture()
                 run_desktop(http, ROOT / "atlas.ico", launch)
         return
@@ -388,7 +391,9 @@ def main():
         LocalData(args.data_dir or APP_DIR / "local").put("calibration", readings)
         return
     profiles = None if args.data_dir else Profiles(folder, APP_DIR)
-    with LocalApp(folder, scanner, args.port, profiles=profiles) as http:
+    # Other systems have no packaged build. Start from source with its defaults.
+    with LocalApp(folder, scanner, args.port, auto_default=sys.platform != "win32", area_log=area_log,
+                  profiles=profiles) as http:
         http.start_capture()
         print(http.url, flush=True)
         print("\nAtlas Ledger is running locally. Keep this window open while you use the dashboard.")

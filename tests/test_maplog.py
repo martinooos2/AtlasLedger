@@ -28,6 +28,10 @@ class MapLogTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.path = Path(temp.name) / "Client.txt"
         self.reader = MapLog(self.path)
+        # Windows process numbers, whatever system runs the tests.
+        pids = patch("atlas.maplog._LOG_PIDS", True)
+        pids.start()
+        self.addCleanup(pids.stop)
 
     def append(self, *lines):
         with self.path.open("ab") as file:
@@ -286,6 +290,22 @@ class MapLogTests(unittest.TestCase):
         with patch("atlas.maplog._running_game", side_effect=AssertionError):
             self.assertIsNone(self.reader.hideout(456))
             self.assertIs(self.reader.hideout(123), True)
+
+    def test_proton_trusts_only_the_given_log_or_the_focused_install(self):
+        game = self.path.parent / "Game"
+        (game / "logs").mkdir(parents=True)
+        for file in (self.path, game / "logs" / "Client.txt"):
+            file.write_bytes(area("12:00:00", "HideoutCanal"))
+        with patch("atlas.maplog._LOG_PIDS", False), patch("atlas.maplog._game_dirs", return_value=[game]):
+            self.assertIs(self.reader.hideout(4567), True)
+            self.append(area("12:05:00", "MapRavine"))
+            self.assertIs(self.reader.hideout(4567), False)
+            with patch("atlas.maplog._running_game", return_value=None):
+                found = MapLog()
+                self.assertTrue(found.state()["available"])
+                self.assertIsNone(found.hideout(4567))
+            with patch("atlas.maplog._running_game", return_value=game):
+                self.assertIs(MapLog().hideout(4567), True)
 
     def test_alternate_steam_library(self):
         root = self.path.parent / "Steam"

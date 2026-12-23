@@ -27,6 +27,11 @@ _LEAVING = (
 )
 
 
+_EXE = r"PathOfExile2?(?:_x64)?(?:_?(?:Steam|Epic|EGS))?\.exe"
+# Under Wine or Proton the log carries Wine's own process numbers, never the system's.
+_LOG_PIDS = os.name == "nt"
+
+
 def _is_hideout(area):
     return area.startswith("Hideout") or area == "PlayerAtlasHideout"
 
@@ -34,7 +39,15 @@ def _is_hideout(area):
 def _running_game(pid=None):
     """Prefer the verified game window PID. A title lookup also works before focus."""
     if os.name != "nt":
-        return None
+        # Proton starts the client in its install folder.
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as file:
+                if not re.search(rb"(?:^|[\\/\0])" + _EXE.encode() + rb"(?=[\0 ]|$)", file.read(4096), re.I):
+                    return None
+            folder = Path(os.readlink(f"/proc/{pid}/cwd"))
+            return folder if (folder / "logs" / "Client.txt").is_file() else None
+        except OSError:
+            return None
     import ctypes as ct
     from ctypes import wintypes as wt
 
@@ -55,7 +68,7 @@ def _running_game(pid=None):
         path = ct.create_unicode_buffer(32768)
         if kernel.QueryFullProcessImageNameW(wt.HANDLE(process), 0, path, ct.byref(wt.DWORD(len(path)))):
             exe = Path(path.value)
-            if re.fullmatch(r"PathOfExile2?(?:_x64)?(?:_?(?:Steam|Epic|EGS))?\.exe", exe.name, re.I):
+            if re.fullmatch(_EXE, exe.name, re.I):
                 return exe.parent
     finally:
         kernel.CloseHandle(wt.HANDLE(process))
@@ -64,6 +77,9 @@ def _running_game(pid=None):
 
 def _steam_roots():
     if os.name != "nt":
+        home = Path.home()
+        yield from (home / ".steam" / "steam", home / ".local" / "share" / "Steam",
+                    home / ".var" / "app" / "com.valvesoftware.Steam" / ".local" / "share" / "Steam")
         return
     import winreg
 
@@ -287,12 +303,18 @@ class MapLog:
                 self._path = None
             return False
 
+    def _owned(self, pid):
+        if _LOG_PIDS:
+            return self._client == pid
+        # Without comparable process numbers only the focused game's own log counts.
+        return self._client is not None and (self._bound or self._explicit)
+
     def hideout(self, pid: int) -> bool | None:
         """Only True permits Auto-scan. An incomplete tail or other PID is unknown."""
         if type(pid) is not int or not 0 < pid <= 0xFFFFFFFF:
             return None
         with self._lock:
-            if not self._read(pid) or self._offset != self._size or self._client != pid:
+            if not self._read(pid) or self._offset != self._size or not self._owned(pid):
                 return None
             return self._hideout
 

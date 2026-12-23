@@ -53,6 +53,19 @@ class IdleTests(unittest.TestCase):
         self.assertEqual(self.sample(140, 440, minutes=2), prior)
         self.assertEqual(self.sample(150, 450, minutes=2), prior + [[stamp(140), stamp(150)]])
 
+    def test_x11_idle_and_unavailable_display_or_library(self):
+        with patch("atlas.idle.os.name", "posix"), patch("atlas.idle._x11_idle", return_value=1500) as query:
+            with patch.dict("atlas.idle.os.environ", DISPLAY=":0"):
+                self.assertEqual(idle_seconds(), 1.5)
+                query.return_value = None
+                self.assertIsNone(idle_seconds())
+                query.side_effect = OSError
+                self.assertIsNone(idle_seconds())
+            with patch.dict("atlas.idle.os.environ", clear=True):
+                query.reset_mock()
+                self.assertIsNone(idle_seconds())
+                query.assert_not_called()
+
     def test_windows_tick_wrap_failure_and_future_ticks(self):
         def fake_last_input(info):
             info._obj.dwTime = 0xFFFFFF00
