@@ -280,6 +280,19 @@ The source launcher uses the same Windows profile as the packaged app. Use `pyth
 
 For separate calibration runs use `app.py --data-dir local/calibration-run --calibrate before.png after.png`. This replaces the calibration file in the specified folder.
 
+### Linux
+
+The source launcher also runs on Linux with the game under Steam Proton. It reads the game window through X11, so F8 and Auto-scan work on X11 desktops and for XWayland game windows. No keys or clicks are sent to the game. Install `opencv-python-headless` instead of `opencv-python` on systems without OpenGL libraries.
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python setup_data.py --forgemarks --idols --jewels --fragments
+.venv/bin/python -B app.py
+```
+
+Atlas Ledger finds `Client.txt` in the Steam libraries of the current user. For another install, start with `--client-log "/path/to/Path of Exile 2/logs/Client.txt"`. The tray icon and the idle timer are Windows-only.
+
 ### Prices in source and Docker builds
 
 The seven files in [atlas/price_seeds](atlas/price_seeds) contain public Conquerors of Wraeclast prices from December 20–21, 2026. Atlas Ledger reads them offline to fill missing prices. Your saved quotes and manual prices take priority. Refreshing a price feed writes to your profile and leaves the bundled files alone. There is no automatic price refresh.

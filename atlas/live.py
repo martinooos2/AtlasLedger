@@ -1,6 +1,7 @@
 """Foreground stash and inventory scans. Only readings go to local storage."""
 from queue import Empty, Full, Queue
 from datetime import datetime, timezone
+import sys
 from threading import Event, Lock, Thread
 from time import monotonic
 
@@ -10,7 +11,12 @@ from .maplog import MapLog
 from .panels import SYNC_TABS
 from .stash_probe import header_box, is_open
 from .stash_watch import StashWatch, grid_box, thumbnail, unloaded
-from .win_capture import CaptureError, GameWindow
+from .win_capture import CaptureError
+
+if sys.platform == "win32":
+    from .win_capture import GameWindow
+else:
+    from .x11_capture import GameWindow
 
 
 _PROBE_INTERVAL = 0.25  # At most four automatic title checks per second.
