@@ -1,12 +1,12 @@
 # Atlas Ledger
 
-Atlas Ledger is a local Path of Exile 2 stash and farming tracker for Windows. It reads visible game panels and imported screenshots with TrueDiv's offline inventory engine. The dashboard connects to 127.0.0.1 and needs no game account.
+Atlas Ledger is a local Path of Exile 2 stash and farming tracker for Windows and Linux (Steam Proton). It reads visible game panels and imported screenshots with TrueDiv's offline inventory engine. The dashboard connects to 127.0.0.1 and needs no game account.
 
 [Build from source](#development) · [Package the Windows app](#portable-windows-build) · [Source layout](#source-layout) · [License](#license)
 
-Version 0.22.2 includes public price snapshots in the source and Windows builds. Source and Docker users can price existing scans without installing a separate price pack. The 1080p and single-row stash fixes from 0.22.1 are included. Auto-scan tracks inventory only. Press **F8** to refresh a stash tab.
+Version 0.22.3 reads the current 32-slot Idols page, including Bat Idol, and the previous 31-slot layout. It includes [Linux support](#linux) from [PR #1](https://github.com/martinooos2/AtlasLedger/pull/1). Both source and Windows builds include offline price snapshots. Auto-scan tracks inventory only. Press **F8** to refresh a stash tab.
 
-The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Your profiles stay on this computer under your Windows account.
+The source tree includes the Windows capture code and tray, the recognition engine, the dashboard, packaging scripts and tests. Setup retrieves the separate recognition assets. Your profiles stay on this computer under your user account.
 
 ## Start here
 
@@ -73,7 +73,7 @@ The tracker keeps one balance per recognized layout and cannot distinguish two t
 | Delirium | Liquid stacks, including Ancient variants, and the Simulacrum Splinter slot. Temporary crafting slots are skipped |
 | Ritual | Omen stacks. Equipment sockets excluded |
 | GEM | Level 20 Uncut Skill Gems and Uncut Spirit Gems, one per visible XX icon |
-| RUNE | 224 fixed slots across Runes, Kalguuran Runes, Soul Cores, Idols and Ancient Augments |
+| RUNE | 225 fixed slots across Runes, Kalguuran Runes, Soul Cores, Idols and Ancient Augments |
 | Essences | Four grades in the outer banks, including Haste and Alacrity. Ambiguous matches flagged |
 | Standard and Quad | Estimated occupied cells, which can include multi-cell gear |
 | Tablets | Estimated number visible on the current page. No use counts or mod valuation |
@@ -173,7 +173,7 @@ The inventory reader checks the artwork and red slot background for **Heart of t
 
 Automatic pricing includes a socketable stack worth **at least 3 Chaos** at the full quote before display rounding. Six runes at 0.5c each qualify. Two separate stacks of three do not. Smaller stacks stay visible with a **Below 3c** label. Map loot uses just the newly added quantity in each slot. A manual item price overrides this cutoff. The quote uses poe.ninja's Chaos conversion and the ledger uses your active Chaos rate to express the result in Divines.
 
-Choose **Sync → RUNE · All five pages** or select individual pages. If you have an older saved checklist, add the new pages there. Start sync, open your stash in the hideout and press **F8** on each selected page. The five icons from left to right open Runes, Kalguuran Runes, Soul Cores, Idols and Ancient Augments. Each press refreshes only the visible page.
+Choose **Sync → RUNE · All five pages** or select individual pages. If you have an older saved checklist, add the new pages there. Start sync, open your stash in the hideout and press **F8** on each selected page. The five icons from left to right open Runes, Kalguuran Runes, Soul Cores, Idols and Ancient Augments. Each press refreshes only the visible page. On Idols, both the seven-socket and older six-socket second rows are detected automatically. After a source upgrade, rerun `python setup_data.py --idols` to install the Bat Idol template.
 
 In **Stash → Tabs**, click **RUNE** for the combined balance or a page name for its stacks. The counter shows how many pages have a saved reading. A new reading replaces only that page, including when it is empty. The combined balance is a shortcut and contributes no extra value to wealth sessions. Map loot stays inventory-only.
 
@@ -266,7 +266,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -B app.py
 ```
 
-Setup downloads the [pinned TrueDiv archive](https://codeload.github.com/NatanB4/truediv/zip/14c9541ee6a0291dd43a368b8eb852f5bd30670a) and checks recognition data against [templates.sha256.json](templates.sha256.json) and [supplemental-templates.json](supplemental-templates.json). The `--forgemarks` option also fetches Conqueror icons from the game CDN and poe.ninja and verifies them against [forgemark-templates.json](forgemark-templates.json). The `--idols` option verifies three additional poe.ninja idol icons against the supplemental manifest. The `--jewels` option verifies the Heart of the Well icon from the game CDN. The four additional Abyss icons are verified from the same pinned archive. The `--fragments` option adds the three pinned poe.ninja icons for Raven's Reflection and both Triskelions. Ten other fragment icons come from the pinned archive. Eight additional socketable icons come from the pinned archive. The resulting 565 files stay in the ignored `data/` directory. Scanning works offline after setup. Refreshing prices requires internet access.
+Setup downloads the [pinned TrueDiv archive](https://codeload.github.com/NatanB4/truediv/zip/14c9541ee6a0291dd43a368b8eb852f5bd30670a) and checks recognition data against [templates.sha256.json](templates.sha256.json) and [supplemental-templates.json](supplemental-templates.json). The `--forgemarks` option also fetches Conqueror icons from the game CDN and poe.ninja and verifies them against [forgemark-templates.json](forgemark-templates.json). The `--idols` option verifies four additional poe.ninja idol icons against the supplemental manifest. The `--jewels` option verifies the Heart of the Well icon from the game CDN. The four additional Abyss icons are verified from the same pinned archive. The `--fragments` option adds the three pinned poe.ninja icons for Raven's Reflection and both Triskelions. Ten other fragment icons come from the pinned archive. Eight additional socketable icons come from the pinned archive. The resulting 566 files stay in the ignored `data/` directory. Scanning works offline after setup. Refreshing prices requires internet access.
 
 For offline asset setup, supply the pinned archive, the 21 icons from the Forgemark manifest and the jewel, idol and fragment icons with URLs in the supplemental manifest. Use the original filenames in each folder.
 

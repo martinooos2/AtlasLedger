@@ -18,7 +18,7 @@ BUILD = ROOT / "build" / "portable"
 NAME = "Atlas Ledger"
 EXAMPLES = ("calibration", "loot_test", "grotto_test", "fortress_test",
             "mire_test", "crop_test", "market", "tabs")
-GUIDE = """Atlas Ledger 0.22.2   |   Windows
+GUIDE = """Atlas Ledger 0.22.3   |   Windows
 
 Open and exit
 
@@ -302,6 +302,7 @@ def main():
     if not all((ROOT / path).is_file() for path in ("data/cache/catalog.json",
                                                    "data/supplement/ravens-reflection.webp",
                                                    "data/supplement/breachstone.png",
+                                                   "data/supplement/bat-idol.webp",
                                                    "data/supplement/soul-core-of-vizoma.png",
                                                    "data/supplement/uncut-spirit-gem-20.png",
                                                    "data/supplement/seviras-first-signet.webp",

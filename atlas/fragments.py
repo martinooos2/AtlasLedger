@@ -2,7 +2,7 @@
 from time import perf_counter
 
 from .reader import Reader
-from .augments import AUGMENT_ROWS, SHARED_ART, _row
+from .augments import AUGMENT_ROWS, IDOL_ROW, LEGACY_IDOL_ROW, SHARED_ART, _row
 from .special import _MIN_COUNTER_HEIGHT, _REFERENCE, _counter, _image, _rim, _rune_detail
 import cv2
 import numpy as np
@@ -53,20 +53,37 @@ EXPEDITION_ROWS = (
 SPANS = {"shattered-triskelion": (2, 2), "breachlord-sac": (2, 2), "origin-cradle": (2, 2),
          "the-triskelion-reforged": (2, 2), "head-of-the-king": (2, 1)}
 LAYOUTS = {"fragments": ROWS, "breach": BREACH_ROWS, "expedition": EXPEDITION_ROWS, **AUGMENT_ROWS}
-SQUARES = {kind: tuple((x, y) for y, row in layout for x, key in row if key not in SPANS)
+# Classify both Idols layouts by the four unchanged rows. Check the variable
+# row separately before choosing where to read its icons and quantities.
+SQUARES = {kind: tuple((x, y) for y, row in layout if kind != "idols" or y != IDOL_ROW[0]
+                       for x, key in row if key not in SPANS)
            for kind, layout in LAYOUTS.items()}
 
 
-def _offset(panel, kind):
+def _layout(panel, kind):
     gray = cv2.cvtColor(panel, cv2.COLOR_BGR2GRAY)
     centers = SQUARES[kind]
+    layout = LAYOUTS[kind]
     # A full row of bright catalysts can mimic a few displaced rims.
     # Compare both shifts and break ties with the bottom stash border.
     edge = gray[:, 25:850].mean(axis=1)
     hits, _, offset = max((sum(_rim(gray, x, y + dy, 36) for x, y in centers),
                            np.ptp(edge[1053 + dy:1065 + dy]), dy) for dy in (0, -47))
-    if hits >= .85 * len(centers):
-        return offset
+    expected = len(centers)
+    if kind == "idols":
+        def row_hits(row):
+            y, slots = row
+            return sum(_rim(gray, x, y + offset, 36) for x, _ in slots)
+
+        current, legacy = row_hits(IDOL_ROW), row_hits(LEGACY_IDOL_ROW)
+        if current == legacy or max(current, legacy) < 4:
+            raise ValueError("The Idols page is not fully visible.")
+        if legacy > current:
+            layout = (layout[0], LEGACY_IDOL_ROW, *layout[2:])
+        hits += max(current, legacy)
+        expected += len(layout[1][1])
+    if hits >= .85 * expected:
+        return offset, layout
     raise ValueError(f"The {kind.capitalize()} page is not fully visible.")
 
 
@@ -124,8 +141,18 @@ def _augment_stack(engine, cell, height, count):
     light = cell.min(axis=2)
     neutral = np.ptp(cell, axis=2) < 40
     neutral[22:] = False
+    # Scaling can turn the dim lower edge of the artwork beside a 1 into
+    # white ink. Only isolate it when the original also reads 1, the upper
+    # half of a second digit is blank and there is no bright stroke below.
+    tail = light[6:22, 15:28]
+    isolate = False
+    if tail.max() <= 160 and not (neutral[6:13, 15:28] & (tail[:7] > 90)).any():
+        candidate, seen, score = engine._read_stack(cell, retry=True, scored=True)
+        isolate = seen and candidate == 1 and score >= .68
     for level in (90, 100):
         mask = neutral & (light > level)
+        if isolate:
+            mask[:, 15:28] = False
         high = np.zeros_like(cell)
         high[mask] = np.minimum(255, 150 + 3 * (light[mask].astype(int) - level))[:, None]
         if not _thin_one(engine, high):
@@ -183,7 +210,7 @@ def _stack(engine, cell, height, *, require_agreement=False):
 def read_fixed_page(reader: Reader, raw: bytes | Image.Image, kind: str) -> dict:
     start = perf_counter()
     w, h, panel = _image(raw)
-    offset = _offset(panel, kind)
+    offset, layout = _layout(panel, kind)
     scale = h / _REFERENCE
 
     def rect(x, y, width, height):
@@ -195,7 +222,7 @@ def read_fixed_page(reader: Reader, raw: bytes | Image.Image, kind: str) -> dict
     with reader._lock:
         engine = reader._reader
         slot_index = 0
-        for row, (base, slots) in enumerate(LAYOUTS[kind]):
+        for row, (base, slots) in enumerate(layout):
             for col, (x, expected) in enumerate(slots):
                 # Preserve the original Runes slot keys used for learned corrections.
                 coords = divmod(slot_index, 12) if kind == "runes" else (row, col)

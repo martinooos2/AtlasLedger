@@ -20,6 +20,12 @@ def _tiers(x, *families):
                  for col, tier in enumerate(("lesser-", "", "greater-")))
 
 
+_ANIMAL_IDOLS = ("stag-idol", "rabbit-idol", "fox-idol", "panther-idol", "stoat-idol", "hawk-idol")
+# Adding Bat Idol re-centred all six existing sockets by half a slot.
+LEGACY_IDOL_ROW = (490, _row(219, *_ANIMAL_IDOLS))
+IDOL_ROW = (490, _row(174, *_ANIMAL_IDOLS, "bat-idol"))
+
+
 AUGMENT_ROWS = {
     "runes": (
         (351, _tiers(84, "desert", "glacial", "storm")),
@@ -101,8 +107,7 @@ AUGMENT_ROWS = {
     "idols": (
         (381, _row(129, "snake-idol", "primate-idol", "owl-idol", "cat-idol", "wolf-idol",
                         "boar-idol", "bear-idol", "ox-idol")),
-        (490, _row(219, "stag-idol", "rabbit-idol", "fox-idol", "panther-idol", "stoat-idol",
-                        "hawk-idol")),
+        IDOL_ROW,
         (643, _row(174, "idol-of-sirrius", "idol-of-thruldana", "idol-of-grold", "idol-of-eeshta",
                         "idol-of-egrin", "idol-of-maxarius", "idol-of-ralakesh")),
         (796, _row(174, "idol-of-greust", "idol-of-yeena", "idol-of-eramir", "idol-of-oak",

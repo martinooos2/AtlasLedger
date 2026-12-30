@@ -41,9 +41,10 @@ def install_icons(manifest, local_icons=None, *, idols=False, fragments=False, c
         dest = (directory / (key + suffix)).resolve()
         if not dest.is_relative_to(directory):
             raise ValueError("Invalid icon path.")
-        digest = info["sha256"]
+        # Some CDN PNGs were re-encoded with identical pixels. Accept only pinned files.
+        digests = (info["sha256"], info.get("alternate_sha256"))
         if (dest.is_file() and dest.stat().st_size <= limit
-                and hashlib.sha256(dest.read_bytes()).hexdigest() == digest):
+                and hashlib.sha256(dest.read_bytes()).hexdigest() in digests):
             continue
         if local_icons is not None:
             with (Path(local_icons) / name).open("rb") as source:
@@ -51,12 +52,12 @@ def install_icons(manifest, local_icons=None, *, idols=False, fragments=False, c
         else:
             request = urllib.request.Request(url)
             if ninja:
-                request.add_header("User-Agent", "AtlasLedger/0.22.2")
+                request.add_header("User-Agent", "AtlasLedger/0.22.3")
                 request.add_header("Accept", "image/webp")
                 request.add_header("Referer", "https://poe.ninja/")
             with urllib.request.urlopen(request, timeout=30) as source:
                 data = source.read(limit + 1)
-        if len(data) > limit or hashlib.sha256(data).hexdigest() != digest:
+        if len(data) > limit or hashlib.sha256(data).hexdigest() not in digests:
             raise ValueError(f"Icon checksum failed for {key}")
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)

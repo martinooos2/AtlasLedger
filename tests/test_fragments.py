@@ -85,10 +85,41 @@ class FragmentReaderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             read_fragments(self.reader, image)
 
+    def test_idols_second_row_must_be_visible(self):
+        image = frame(layout=LAYOUTS["idols"])
+        ImageDraw.Draw(image).rectangle((90, 445, 800, 535), fill="black")
+        with self.assertRaisesRegex(ValueError, "Idols page is not fully visible"):
+            read_fixed_page(self.reader, image, "idols")
+
+    @unittest.skipUnless((ROOT / "data/supplement/bat-idol.webp").is_file(), "Local icons unavailable")
+    def test_idols_after_bat_slot_and_legacy_screenshots(self):
+        # Independent socket positions from the two layouts. Empty neighbours
+        # must not turn into stacks when the second row moves by half a slot.
+        reader = Reader(ROOT)
+        layout = LAYOUTS["idols"]
+        keys = ("stag-idol", "rabbit-idol", "fox-idol", "panther-idol",
+                "stoat-idol", "hawk-idol", "bat-idol")
+        for centers in ((174, 264, 354, 444, 534, 624, 714), (219, 309, 399, 489, 579, 669)):
+            row = tuple(zip(centers, keys))
+            for shift in (-47, 0):
+                with self.subTest(sockets=len(row), shift=shift):
+                    image = frame(shift, (layout[0], (490, row), *layout[2:]))
+                    expected = {}
+                    for col in (1, 3, 5):
+                        x, key = row[col]
+                        add_stack(image, x, 490+shift, key, reader._catalog.get(key).icon_path,
+                                  1, outline=True)
+                        expected[key] = (1, x-35)
+                    self.assertEqual(scan_tab(image)["kind"], "idols")
+                    items = read_fixed_page(reader, image, "idols")["items"]
+                    self.assertEqual(len(items), 3)
+                    self.assertEqual({i["id"]: (i["quantity"], i["rect"]["left"])
+                                      for i in items if not i["pending"]}, expected)
+
     def test_rune_page_layouts_are_disjoint(self):
         self.assertEqual(tuple(AUGMENT_ROWS), RUNE_PAGES)
         seen = set()
-        for layout, size in zip(AUGMENT_ROWS.values(), (67, 61, 48, 31, 17), strict=True):
+        for layout, size in zip(AUGMENT_ROWS.values(), (67, 61, 48, 32, 17), strict=True):
             ids = {key for _, row in layout for _, key in row}
             self.assertEqual(len(ids), size)
             self.assertTrue(ids.isdisjoint(seen))
@@ -96,7 +127,7 @@ class FragmentReaderTests(unittest.TestCase):
         self.assertTrue(set(SHARED_ART) <= seen)
 
     @unittest.skipUnless((ROOT / "data/supplement/soul-core-of-vizoma.png").is_file()
-                         and (ROOT / "data/supplement/hawk-idol.webp").is_file(), "Local icons unavailable")
+                         and (ROOT / "data/supplement/bat-idol.webp").is_file(), "Local icons unavailable")
     def test_each_rune_page_full_including_matching_icon_pairs(self):
         reader = Reader(ROOT)
         for kind, layout in AUGMENT_ROWS.items():
@@ -232,6 +263,23 @@ class FragmentReaderTests(unittest.TestCase):
         self.assertTrue(_thin_one(self.engine, tile))
         tile[8:21, 20:22] = 180
         self.assertFalse(_thin_one(self.engine, tile))
+
+    def test_scaled_one_with_dim_art_requires_original_and_both_contrast_checks(self):
+        from atlas.fragments import _augment_stack
+        import numpy as np
+        tile = np.zeros((70, 70, 3), np.uint8)
+        tile[8:21, 11:13] = tile[9:11, 9:11] = 110
+        tile[15:21, 24:27] = 140
+        self.engine._read_stack.return_value = (1, True, .77)
+        self.assertEqual(_augment_stack(self.engine, tile, 1080, None), 1)
+        self.engine._read_stack.return_value = (11, True, .77)
+        self.assertIsNone(_augment_stack(self.engine, tile, 1080, None))
+        self.engine._read_stack.return_value = (1, True, .77)
+        tile[8:16, 20:22] = 105  # A faint trailing digit.
+        self.assertIsNone(_augment_stack(self.engine, tile, 1080, None))
+        tile[8:16, 20:22] = 0
+        tile[18:21, 24:27] = 190  # A clipped but bright stroke.
+        self.assertIsNone(_augment_stack(self.engine, tile, 1080, None))
 
     @unittest.skipUnless((ROOT / "data/supplement/ravens-reflection.webp").is_file()
                          and (ROOT / "data/cache/catalog.json").is_file(), "Local fragment icons unavailable")

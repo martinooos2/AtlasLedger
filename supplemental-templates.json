@@ -839,6 +839,13 @@
     "sha256": "ca66b52aff4b2e8d3fd35dfa0c947d75fc9505110f1433eaf867c86cfd47a485",
     "category": "Vaal"
   },
+  "bat-idol": {
+    "name": "Bat Idol",
+    "file": "idolofbat.webp",
+    "sha256": "862fa2ebefd63b8d03c75b2b064e0fdacd2a0b6de96b872380984ac0e04ee0d7",
+    "category": "Ritual",
+    "url": "https://assets.poe.ninja/poe2/items/soulcore/idolofbat.webp"
+  },
   "stoat-idol": {
     "name": "Stoat Idol",
     "file": "azmerisocketablestoat.webp",
@@ -864,6 +871,7 @@
     "name": "Heart of the Well (Unidentified)",
     "file": "ApostatesHeart.png",
     "sha256": "7a232a82bd21268c87b44d95f30309afed76cad374ae47071123385ca91ff6d5",
+    "alternate_sha256": "55e91d852b9f8f952ea0d05ae812df8ba300115d4be6ce63b55caf860ef23f51",
     "category": "Unique Jewels",
     "url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL1VuaXF1ZXMvQXBvc3RhdGVzSGVhcnQiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/cc73484d32/ApostatesHeart.png"
   },
